@@ -1,8 +1,7 @@
-// ============================================
-// Bakul Souvenir — DBML
-// Database: MySQL 8
-// Prisma-compatible schema
-// ============================================
+﻿Project "Bakul Souvenir" {
+  database_type: "MySQL"
+  Note: "Skema aktual sesuai prisma/schema.prisma (Prisma 7, MySQL 8, InnoDB, utf8mb4_unicode_ci)."
+}
 
 // ============================================
 // ENUMS
@@ -19,181 +18,44 @@ Enum FilterType {
   SINGLE_SELECT
 }
 
-Enum UserRole {
-  CUSTOMER
-  ADMIN
-}
-
 Enum OrderStatus {
   PENDING
   PAID
-  PROCESSING
-  SHIPPED
-  COMPLETED
+  CHALLENGE
   CANCELLED
-  REFUNDED
-}
-
-Enum PaymentStatus {
-  UNPAID
-  PENDING
-  PAID
-  FAILED
   EXPIRED
+  FAILED
   REFUNDED
+  PARTIALLY_REFUNDED
+  CHARGEBACK
 }
 
 // ============================================
-// AUTH
-// ============================================
-
-Table users {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  email varchar(191) [unique, not null]
-  name varchar(100) [not null]
-  passwordHash varchar(255) [not null]
-  phone varchar(20)
-  avatar varchar(255)
-  role UserRole [not null, default: 'CUSTOMER']
-  isActive boolean [not null, default: true]
-  lastLoginAt datetime(3)
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
-
-  indexes {
-    email [unique, name: "users_email_key"]
-    role [name: "users_role_idx"]
-  }
-}
-
-Table sessions {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  tokenHash char(64) [unique, not null]
-  userId varchar(191) [not null]
-  expiresAt datetime(3) [not null]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  lastUsedAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  ipAddress varchar(45)
-  userAgent varchar(255)
-
-  indexes {
-    tokenHash [unique, name: "sessions_tokenHash_key"]
-    userId [name: "sessions_userId_idx"]
-    expiresAt [name: "sessions_expiresAt_idx"]
-  }
-}
-
-Table addresses {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  userId varchar(191) [not null]
-  label varchar(50)
-  recipientName varchar(100) [not null]
-  phone varchar(20) [not null]
-  province varchar(100) [not null]
-  city varchar(100) [not null]
-  district varchar(100)
-  postalCode varchar(10)
-  addressDetail text [not null]
-  isDefault boolean [not null, default: false]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
-
-  indexes {
-    userId [name: "addresses_userId_idx"]
-  }
-}
-
-// ============================================
-// FILTER SYSTEM (unified taxonomy)
-// ============================================
-
-Table filter_groups {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  key varchar(50) [unique, not null]
-  label varchar(100) [not null]
-  description varchar(500)
-  type FilterType [not null, default: 'MULTI_SELECT']
-  isSystem boolean [not null, default: false]
-  isFilterable boolean [not null, default: true]
-  isActive boolean [not null, default: true]
-  sortOrder int [not null, default: 0]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
-
-  indexes {
-    key [unique, name: "filter_groups_key_key"]
-    (isActive, sortOrder) [name: "filter_groups_isActive_sortOrder_idx"]
-  }
-}
-
-Table filter_options {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  groupId varchar(191) [not null]
-  label varchar(100) [not null]
-  slug varchar(120) [not null]
-  description text
-  image varchar(255)
-  icon varchar(100)
-  color varchar(7)
-  metaTitle varchar(150)
-  metaDescription varchar(300)
-  isActive boolean [not null, default: true]
-  sortOrder int [not null, default: 0]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
-
-  indexes {
-    (groupId, slug) [unique, name: "filter_options_groupId_slug_key"]
-    (groupId, isActive, sortOrder) [name: "filter_options_groupId_isActive_sortOrder_idx"]
-    slug [name: "filter_options_slug_idx"]
-  }
-}
-
-Table product_filter_values {
-  productId varchar(191) [pk, not null]
-  optionId varchar(191) [pk, not null]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-
-  indexes {
-    optionId [name: "product_filter_values_optionId_idx"]
-    productId [name: "product_filter_values_productId_idx"]
-  }
-}
-
-// ============================================
-// PRODUCTS
+// CATALOG
 // ============================================
 
 Table products {
-  id varchar(191) [pk, not null, default: `cuid()`]
+  id varchar(191) [pk, not null, note: 'CUID']
   name varchar(150) [not null]
-  slug varchar(180) [unique, not null]
-  sku varchar(50) [unique]
+  slug varchar(180) [unique, not null, note: 'Slug publik unik, huruf kecil/angka/tanda hubung']
   description text [not null]
-  shortDescription varchar(500)
-  price int [not null]
-  discountPrice int
-  stock int [not null, default: 0]
-  weight int [not null, default: 0]
-  mainImage varchar(255)
+  price int [not null, note: 'Harga Rupiah bulat (tanpa desimal)']
   status ProductStatus [not null, default: 'DRAFT']
-  isFeatured boolean [not null, default: false]
-  views int [not null, default: 0]
-  publishedAt datetime(3)
   createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
+  updatedAt datetime(3) [not null, note: 'Diperbarui otomatis oleh Prisma']
 
   indexes {
-    slug [unique, name: "products_slug_key"]
-    sku [unique, name: "products_sku_key"]
-    status [name: "products_status_idx"]
-    isFeatured [name: "products_isFeatured_idx"]
-    (status, createdAt) [name: "products_status_createdAt_idx"]
+    slug [unique, name: 'products_slug_key']
+    status [name: 'products_status_idx']
+    createdAt [name: 'products_createdAt_idx']
+    updatedAt [name: 'products_updatedAt_idx']
   }
+
+  Note: 'Katalog publik hanya menampilkan status ACTIVE. Harga disimpan sebagai integer Rupiah.'
 }
 
 Table product_images {
-  id varchar(191) [pk, not null, default: `cuid()`]
+  id varchar(191) [pk, not null, note: 'CUID']
   productId varchar(191) [not null]
   url varchar(255) [not null]
   alt varchar(200)
@@ -202,188 +64,237 @@ Table product_images {
   createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
 
   indexes {
-    productId [name: "product_images_productId_idx"]
-    (productId, isPrimary) [name: "product_images_primary_idx"]
+    (productId, sortOrder) [name: 'product_images_productId_sortOrder_idx']
+    (productId, isPrimary) [name: 'product_images_productId_isPrimary_idx']
   }
+
+  Note: 'Gambar produk. Satu produk bisa punya banyak gambar; aplikasi mengatur gambar utama (isPrimary).'
 }
 
-// ============================================
-// CART
-// ============================================
-
-Table carts {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  userId varchar(191) [not null]
-  productId varchar(191) [not null]
-  quantity int [not null, default: 1]
+Table filter_groups {
+  id varchar(191) [pk, not null, note: 'CUID']
+  key varchar(50) [unique, not null, note: 'Identitas filter publik; tidak berubah setelah dibuat']
+  label varchar(100) [not null]
+  type FilterType [not null, default: 'MULTI_SELECT']
+  isSystem boolean [not null, default: false, note: 'Group sistem (key=tag) tidak boleh dihapus']
+  isActive boolean [not null, default: true]
+  sortOrder int [not null, default: 0]
   createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updatedAt datetime(3) [not null]
 
   indexes {
-    (userId, productId) [unique, name: "carts_userId_productId_key"]
-    userId [name: "carts_userId_idx"]
+    key [unique, name: 'filter_groups_key_key']
+    (isActive, sortOrder) [name: 'filter_groups_isActive_sortOrder_idx']
   }
+
+  Note: 'Group filter dinamis. key=tag adalah group sistem bawaan.'
+}
+
+Table filter_options {
+  id varchar(191) [pk, not null, note: 'CUID']
+  groupId varchar(191) [not null]
+  label varchar(100) [not null]
+  slug varchar(120) [not null, note: 'Unik per group']
+  isActive boolean [not null, default: true]
+  sortOrder int [not null, default: 0]
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  updatedAt datetime(3) [not null]
+
+  indexes {
+    (groupId, slug) [unique, name: 'filter_options_groupId_slug_key']
+    (groupId, isActive, sortOrder) [name: 'filter_options_groupId_isActive_sortOrder_idx']
+  }
+
+  Note: 'Opsi dalam group filter. Opsi nonaktif tidak bisa dipilih baru, tetapi nilai yang sudah terpasang tetap dipertahankan.'
+}
+
+Table product_filter_values {
+  productId varchar(191) [not null]
+  optionId varchar(191) [not null]
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+
+  indexes {
+    (productId, optionId) [pk]
+    optionId [name: 'product_filter_values_optionId_idx']
+  }
+
+  Note: 'Join table many-to-many produk <-> opsi filter. PK komposit mencegah duplikasi.'
 }
 
 // ============================================
-// ORDERS
+// AUTH
+// ============================================
+
+Table users {
+  id varchar(191) [pk, not null, note: 'CUID']
+  email varchar(191) [unique, not null]
+  name varchar(100) [not null]
+  passwordHash varchar(255) [not null, note: 'bcrypt hash']
+  isActive boolean [not null, default: true]
+  lastLoginAt datetime(3)
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  updatedAt datetime(3) [not null]
+
+  indexes {
+    email [unique, name: 'users_email_key']
+  }
+
+  Note: 'Akun admin (tidak ada registrasi publik). Saat ini hanya peran admin yang dipakai aplikasi.'
+}
+
+Table sessions {
+  id varchar(191) [pk, not null, note: 'CUID']
+  tokenHash char(64) [unique, not null, note: 'SHA-256 hash token session; token mentah hanya di cookie']
+  userId varchar(191) [not null]
+  expiresAt datetime(3) [not null]
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  lastUsedAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  ipAddress varchar(45)
+  userAgent varchar(255)
+
+  indexes {
+    tokenHash [unique, name: 'sessions_tokenHash_key']
+    userId [name: 'sessions_userId_idx']
+    expiresAt [name: 'sessions_expiresAt_idx']
+  }
+
+  Note: 'Session database-side. Cookie HttpOnly menyimpan token mentah; DB menyimpan hash.'
+}
+
+// ============================================
+// ORDERS / PAYMENT (MIDTRANS)
 // ============================================
 
 Table orders {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  orderNumber varchar(50) [unique, not null]
-  userId varchar(191) [not null]
-  addressId varchar(191)
-  subtotal int [not null, default: 0]
-  shippingCost int [not null, default: 0]
-  discount int [not null, default: 0]
-  totalAmount int [not null, default: 0]
+  id varchar(191) [pk, not null, note: 'CUID']
+  orderNumber varchar(50) [unique, not null, note: 'order_id yang dikirim ke Midtrans']
+  accessToken varchar(64) [unique, not null, note: 'Token akses halaman konfirmasi publik']
   status OrderStatus [not null, default: 'PENDING']
-  paymentStatus PaymentStatus [not null, default: 'UNPAID']
-  notes text
-  shippingCourier varchar(50)
-  shippingService varchar(50)
-  trackingNumber varchar(100)
+  currency varchar(3) [not null, default: 'IDR']
+  productId varchar(191) [note: 'Nullable; SetNull saat produk dihapus']
+  productName varchar(150) [not null, note: 'Snapshot nama produk saat order dibuat']
+  productSlug varchar(180) [note: 'Snapshot slug produk']
+  unitPrice int [not null, note: 'Snapshot harga satuan Rupiah']
+  quantity int [not null]
+  subtotal int [not null]
+  discountAmount int [not null, default: 0]
+  grossAmount int [not null, note: 'Total yang ditagih ke Midtrans (Rupiah bulat)']
+  customText text [note: 'Catatan/custom text pembeli']
+  customerName varchar(150) [not null]
+  customerEmail varchar(191) [not null]
+  customerPhone varchar(30) [not null]
+  snapToken varchar(255)
+  redirectUrl varchar(500)
+  midtransTransactionId varchar(100)
+  midtransPaymentType varchar(50)
+  midtransFraudStatus varchar(30)
+  midtransStatus varchar(50)
   paidAt datetime(3)
   expiredAt datetime(3)
   createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updatedAt datetime(3) [not null]
 
   indexes {
-    orderNumber [unique, name: "orders_orderNumber_key"]
-    userId [name: "orders_userId_idx"]
-    status [name: "orders_status_idx"]
-    paymentStatus [name: "orders_paymentStatus_idx"]
-    createdAt [name: "orders_createdAt_idx"]
+    orderNumber [unique, name: 'orders_orderNumber_key']
+    accessToken [unique, name: 'orders_accessToken_key']
+    status [name: 'orders_status_idx']
+    createdAt [name: 'orders_createdAt_idx']
   }
+
+  Note: 'Satu produk per pesanan (tanpa cart). Harga/jumlah didenormalisasi sebagai snapshot. Status final ditentukan webhook Midtrans.'
 }
 
-Table order_items {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  orderId varchar(191) [not null]
-  productId varchar(191) [not null]
-  productName varchar(150) [not null]
-  productSku varchar(50)
-  productImage varchar(255)
-  price int [not null]
-  quantity int [not null]
-  subtotal int [not null]
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-
-  indexes {
-    orderId [name: "order_items_orderId_idx"]
-    productId [name: "order_items_productId_idx"]
-  }
-}
-
-// ============================================
-// PAYMENTS (MIDTRANS)
-// ============================================
-
-Table payments {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  orderId varchar(191) [not null]
-  paymentMethod varchar(50)
-  paymentChannel varchar(50)
-  midtransOrderId varchar(100)
+Table payment_events {
+  id varchar(191) [pk, not null, note: 'CUID']
+  orderId varchar(191) [note: 'Nullable; SetNull bila order tidak tersedia/terhapus']
+  orderNumber varchar(50) [not null, note: 'order_id dari notifikasi Midtrans']
+  eventKey varchar(64) [unique, not null, note: 'SHA-256 raw body untuk idempotensi']
   midtransTransactionId varchar(100)
-  transactionStatus varchar(30)
-  fraudStatus varchar(20)
-  grossAmount int [not null]
-  vaNumber varchar(50)
-  paymentCode varchar(50)
-  billKey varchar(50)
-  billerCode varchar(50)
-  pdfUrl varchar(255)
-  snapToken varchar(255)
-  snapRedirectUrl varchar(255)
-  transactionTime datetime(3)
-  settlementTime datetime(3)
-  expiryTime datetime(3)
-  rawResponse json
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updatedAt datetime(3) [not null]
-
-  indexes {
-    orderId [name: "payments_orderId_idx"]
-    midtransTransactionId [name: "payments_midtransTransactionId_idx"]
-    transactionStatus [name: "payments_transactionStatus_idx"]
-  }
-}
-
-Table payment_logs {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  paymentId varchar(191)
-  orderId varchar(100)
-  transactionId varchar(100)
-  transactionStatus varchar(30)
+  transactionStatus varchar(50) [not null]
+  fraudStatus varchar(30)
   statusCode varchar(10)
-  fraudStatus varchar(20)
-  signatureKey varchar(255)
-  payload json [not null]
-  ipAddress varchar(45)
-  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  grossAmount varchar(30) [note: 'Nilai mentah dari payload Midtrans (string)']
+  signatureVerified boolean [not null, default: false]
+  rawPayload json [not null, note: 'Payload notifikasi mentah untuk audit']
+  receivedAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  processedAt datetime(3)
 
   indexes {
-    orderId [name: "payment_logs_orderId_idx"]
-    transactionId [name: "payment_logs_transactionId_idx"]
-    createdAt [name: "payment_logs_createdAt_idx"]
+    eventKey [unique, name: 'payment_events_eventKey_key']
+    orderNumber [name: 'payment_events_orderNumber_idx']
   }
+
+  Note: 'Audit log + idempotensi notifikasi webhook Midtrans. Jangan menurunkan status PAID.'
 }
 
 // ============================================
-// REVIEWS
+// SITE / HOMEPAGE CMS
 // ============================================
 
-Table reviews {
-  id varchar(191) [pk, not null, default: `cuid()`]
-  userId varchar(191) [not null]
-  productId varchar(191) [not null]
-  orderId varchar(191)
-  rating int [not null, note: '1-5']
-  comment text
-  isVisible boolean [not null, default: true]
+Table site_settings {
+  id varchar(20) [pk, not null, default: 'default', note: 'Singleton row']
+  whatsappNumber varchar(20) [not null]
+  instagramUsername varchar(100) [not null]
+  instagramUrl varchar(255) [not null]
+  email varchar(191)
+  address text [not null]
+  openingHours text [not null]
+  mapLatitude decimal(10,7) [not null]
+  mapLongitude decimal(10,7) [not null]
+  mapUrl varchar(500) [not null]
+  aboutTitle varchar(200) [not null]
+  aboutDescription text [not null]
+  aboutImageUrl varchar(255)
+  aboutSince varchar(50)
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  updatedAt datetime(3) [not null]
+
+  Note: 'Pengaturan situs singleton (kontak, lokasi, about).'
+}
+
+Table homepage_featured_products {
+  id varchar(191) [pk, not null, note: 'CUID']
+  productId varchar(191) [unique, not null]
+  sortOrder int [not null, default: 0]
+  isActive boolean [not null, default: true]
   createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updatedAt datetime(3) [not null]
 
   indexes {
-    (userId, productId) [unique, name: "reviews_userId_productId_key"]
-    productId [name: "reviews_productId_idx"]
-    rating [name: "reviews_rating_idx"]
+    productId [unique, name: 'homepage_featured_products_productId_key']
+    (isActive, sortOrder) [name: 'homepage_featured_products_isActive_sortOrder_idx']
   }
+
+  Note: 'Produk unggulan yang ditampilkan di homepage.'
+}
+
+Table homepage_documents {
+  id varchar(191) [pk, not null, note: 'CUID']
+  title varchar(150) [not null]
+  tag varchar(100) [not null]
+  quote text [not null]
+  imageUrl varchar(255) [not null]
+  sortOrder int [not null, default: 0]
+  isActive boolean [not null, default: true]
+  createdAt datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  updatedAt datetime(3) [not null]
+
+  indexes {
+    (isActive, sortOrder) [name: 'homepage_documents_isActive_sortOrder_idx']
+  }
+
+  Note: 'Dokumentasi/testimoni proyek di homepage.'
 }
 
 // ============================================
 // RELATIONS
 // ============================================
 
-// Auth
-Ref: sessions.userId > users.id [delete: cascade, update: cascade]
-Ref: addresses.userId > users.id [delete: cascade, update: cascade]
-
-// Filter system
+Ref: product_images.productId > products.id [delete: cascade, update: cascade]
 Ref: filter_options.groupId > filter_groups.id [delete: cascade, update: cascade]
 Ref: product_filter_values.productId > products.id [delete: cascade, update: cascade]
 Ref: product_filter_values.optionId > filter_options.id [delete: cascade, update: cascade]
-
-// Product
-Ref: product_images.productId > products.id [delete: cascade, update: cascade]
-
-// Cart
-Ref: carts.userId > users.id [delete: cascade, update: cascade]
-Ref: carts.productId > products.id [delete: cascade, update: cascade]
-
-// Orders
-Ref: orders.userId > users.id [delete: restrict, update: cascade]
-Ref: orders.addressId > addresses.id [delete: set null, update: cascade]
-Ref: order_items.orderId > orders.id [delete: cascade, update: cascade]
-Ref: order_items.productId > products.id [delete: restrict, update: cascade]
-
-// Payments
-Ref: payments.orderId > orders.id [delete: cascade, update: cascade]
-Ref: payment_logs.paymentId > payments.id [delete: set null, update: cascade]
-
-// Reviews
-Ref: reviews.userId > users.id [delete: cascade, update: cascade]
-Ref: reviews.productId > products.id [delete: cascade, update: cascade]
-Ref: reviews.orderId > orders.id [delete: set null, update: cascade]
+Ref: sessions.userId > users.id [delete: cascade, update: cascade]
+Ref: orders.productId > products.id [delete: set null, update: cascade]
+Ref: payment_events.orderId > orders.id [delete: set null, update: cascade]
+Ref: homepage_featured_products.productId > products.id [delete: cascade, update: cascade]

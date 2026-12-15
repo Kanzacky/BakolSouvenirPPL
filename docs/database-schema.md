@@ -1,17 +1,25 @@
-# Skema Database - Bakul Souvenir
+﻿# Skema Database - Bakul Souvenir
 
-Dokumen ini menjelaskan skema database MySQL sesuai versi DBML terbaru di
-`docs/database-schema.dbml`.
+Dokumen ini menjelaskan skema database **aktual** yang dipakai aplikasi, berdasarkan
+`prisma/schema.prisma` (Prisma 7, MySQL 8, adapter MariaDB).
 
-- Database: MySQL 8
+- Sumber kebenaran: `prisma/schema.prisma`
+- Diagram DBML: `docs/database-schema.dbml`
+- Database: MySQL 8 (InnoDB)
 - Charset: `utf8mb4`
 - Collation: `utf8mb4_unicode_ci`
-- Semua ID bertipe `VARCHAR(191)` (CUID).
+- Semua ID model utama bertipe `VARCHAR(191)` (CUID), kecuali `site_settings.id` (`VARCHAR(20)`, singleton).
 - Semua timestamp bertipe `DATETIME(3)`.
-- Engine tabel: InnoDB (default MySQL, diperlukan untuk foreign key).
 - `NULL` berarti kolom boleh kosong; kolom tanpa keterangan `NULL` bersifat `NOT NULL`.
 
-Versi DBML untuk dbdiagram.io tersedia di `docs/database-schema.dbml`.
+## Ringkasan model
+
+| Domain | Tabel | Fungsi |
+| --- | --- | --- |
+| Katalog | `products`, `product_images`, `filter_groups`, `filter_options`, `product_filter_values` | Produk, gambar, dan filter dinamis |
+| Auth | `users`, `sessions` | Admin login (database session) |
+| Pesanan | `orders`, `payment_events` | Pesanan Midtrans (1 produk/pesanan) + audit webhook |
+| Situs/Homepage | `site_settings`, `homepage_featured_products`, `homepage_documents` | Konten CMS homepage & pengaturan situs |
 
 ## Enum
 
@@ -19,80 +27,173 @@ Versi DBML untuk dbdiagram.io tersedia di `docs/database-schema.dbml`.
 
 | Nilai | Keterangan |
 | --- | --- |
-| `DRAFT` | Default, produk belum dipublikasikan |
-| `ACTIVE` | Produk tampil di katalog publik |
-| `ARCHIVED` | Produk diarsipkan |
+| `DRAFT` | Default, belum dipublikasikan |
+| `ACTIVE` | Tampil di katalog publik |
+| `ARCHIVED` | Diarsipkan, tidak tampil publik |
 
 ### FilterType
 
 | Nilai | Keterangan |
 | --- | --- |
-| `MULTI_SELECT` | Default, boleh pilih banyak opsi |
-| `SINGLE_SELECT` | Hanya boleh satu opsi per group |
-
-### UserRole
-
-| Nilai | Keterangan |
-| --- | --- |
-| `CUSTOMER` | Default, pengguna biasa |
-| `ADMIN` | Administrator |
+| `MULTI_SELECT` | Default, boleh pilih banyak opsi dalam satu group |
+| `SINGLE_SELECT` | Hanya boleh satu opsi per group (divalidasi di Server Action) |
 
 ### OrderStatus
 
 | Nilai | Keterangan |
 | --- | --- |
 | `PENDING` | Default, menunggu pembayaran |
-| `PAID` | Sudah dibayar |
-| `PROCESSING` | Sedang diproses |
-| `SHIPPED` | Sudah dikirim |
-| `COMPLETED` | Selesai |
+| `PAID` | Pembayaran sukses/lunas |
+| `CHALLENGE` | Perlu review (fraud challenge) |
 | `CANCELLED` | Dibatalkan |
-| `REFUNDED` | Dikembalikan dananya |
-
-### PaymentStatus
-
-| Nilai | Keterangan |
-| --- | --- |
-| `UNPAID` | Default, belum dibayar |
-| `PENDING` | Menunggu pembayaran |
-| `PAID` | Sudah dibayar |
-| `FAILED` | Gagal |
 | `EXPIRED` | Kedaluwarsa |
-| `REFUNDED` | Dikembalikan dananya |
+| `FAILED` | Gagal/ditolak |
+| `REFUNDED` | Dana dikembalikan penuh |
+| `PARTIALLY_REFUNDED` | Dana dikembalikan sebagian |
+| `CHARGEBACK` | Chargeback |
+
+> Status order mengikuti status transaksi Midtrans yang dipetakan di webhook. Status final `PAID` tidak boleh diturunkan oleh event berikutnya.
 
 ## Tabel
 
+### products
+
+Tabel produk katalog.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(191) | NO | CUID | Primary key |
+| name | VARCHAR(150) | NO | - | Nama produk |
+| slug | VARCHAR(180) | NO | - | Unique, slug URL publik |
+| description | TEXT | NO | - | Deskripsi produk |
+| price | INT | NO | - | Harga Rupiah bulat (tanpa desimal) |
+| status | ENUM('DRAFT','ACTIVE','ARCHIVED') | NO | DRAFT | Status publikasi |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
+
+Index:
+- `products_slug_key` UNIQUE (`slug`)
+- `products_status_idx` (`status`)
+- `products_createdAt_idx` (`createdAt`)
+- `products_updatedAt_idx` (`updatedAt`)
+
+### product_images
+
+Tabel gambar produk.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(191) | NO | CUID | Primary key |
+| productId | VARCHAR(191) | NO | - | FK ke `products.id` |
+| url | VARCHAR(255) | NO | - | URL gambar |
+| alt | VARCHAR(200) | YES | NULL | Teks alternatif |
+| isPrimary | BOOLEAN | NO | false | Penanda gambar utama |
+| sortOrder | INT | NO | 0 | Urutan tampil |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+
+Index:
+- `product_images_productId_sortOrder_idx` (`productId`, `sortOrder`)
+- `product_images_productId_isPrimary_idx` (`productId`, `isPrimary`)
+
+Foreign key:
+- `product_images_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
+
+Catatan: aplikasi bertanggung jawab menjaga konsistensi gambar utama per produk.
+
+### filter_groups
+
+Tabel group filter dinamis.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(191) | NO | CUID | Primary key |
+| key | VARCHAR(50) | NO | - | Unique, identitas filter publik; tidak berubah setelah dibuat |
+| label | VARCHAR(100) | NO | - | Label tampilan |
+| type | ENUM('MULTI_SELECT','SINGLE_SELECT') | NO | MULTI_SELECT | Tipe pilihan |
+| isSystem | BOOLEAN | NO | false | Group sistem tidak boleh dihapus |
+| isActive | BOOLEAN | NO | true | Status aktif |
+| sortOrder | INT | NO | 0 | Urutan tampil |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
+
+Index:
+- `filter_groups_key_key` UNIQUE (`key`)
+- `filter_groups_isActive_sortOrder_idx` (`isActive`, `sortOrder`)
+
+Catatan: group dengan `key = "tag"` adalah filter sistem bawaan untuk tag produk.
+
+### filter_options
+
+Tabel opsi di dalam group filter.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(191) | NO | CUID | Primary key |
+| groupId | VARCHAR(191) | NO | - | FK ke `filter_groups.id` |
+| label | VARCHAR(100) | NO | - | Label tampilan |
+| slug | VARCHAR(120) | NO | - | Slug opsi (unik per group) |
+| isActive | BOOLEAN | NO | true | Status aktif |
+| sortOrder | INT | NO | 0 | Urutan tampil |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
+
+Index:
+- `filter_options_groupId_slug_key` UNIQUE (`groupId`, `slug`)
+- `filter_options_groupId_isActive_sortOrder_idx` (`groupId`, `isActive`, `sortOrder`)
+
+Foreign key:
+- `filter_options_groupId_fkey`: `groupId` -> `filter_groups(id)` ON DELETE CASCADE ON UPDATE CASCADE
+
+### product_filter_values
+
+Tabel join many-to-many antara produk dan opsi filter.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| productId | VARCHAR(191) | NO | - | FK ke `products.id` |
+| optionId | VARCHAR(191) | NO | - | FK ke `filter_options.id` |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+
+Primary key: (`productId`, `optionId`)
+
+Index:
+- `product_filter_values_optionId_idx` (`optionId`)
+
+Foreign key:
+- `product_filter_values_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
+- `product_filter_values_optionId_fkey`: `optionId` -> `filter_options(id)` ON DELETE CASCADE ON UPDATE CASCADE
+
+Catatan: PK komposit sudah mencakup pencarian berdasarkan `productId`; index tambahan pada `optionId` mendukung lookup/filter balik dari sisi opsi.
+
 ### users
 
-Tabel akun pengguna (customer dan admin).
+Tabel akun admin.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
 | email | VARCHAR(191) | NO | - | Unique |
 | name | VARCHAR(100) | NO | - | Nama pengguna |
-| passwordHash | VARCHAR(255) | NO | - | Hash password |
-| phone | VARCHAR(20) | YES | NULL | Nomor telepon |
-| avatar | VARCHAR(255) | YES | NULL | URL avatar |
-| role | ENUM('CUSTOMER','ADMIN') | NO | CUSTOMER | Peran pengguna |
+| passwordHash | VARCHAR(255) | NO | - | Hash password (bcrypt) |
 | isActive | BOOLEAN | NO | true | Status aktif |
 | lastLoginAt | DATETIME(3) | YES | NULL | Waktu login terakhir |
 | createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
 
 Index:
 - `users_email_key` UNIQUE (`email`)
-- `users_role_idx` (`role`)
+
+Catatan: tidak ada registrasi publik. User admin dibuat lewat seed/operasi DB manual.
 
 ### sessions
 
-Tabel session database. Menyimpan SHA-256 hash token, bukan token mentah.
+Tabel session database untuk auth admin.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
-| tokenHash | CHAR(64) | NO | - | Unique, SHA-256 hash token |
-| userId | VARCHAR(191) | NO | - | Foreign key ke `users.id` |
+| tokenHash | CHAR(64) | NO | - | Unique, SHA-256 hash token session |
+| userId | VARCHAR(191) | NO | - | FK ke `users.id` |
 | expiresAt | DATETIME(3) | NO | - | Waktu kedaluwarsa |
 | createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
 | lastUsedAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu terakhir dipakai |
@@ -107,404 +208,202 @@ Index:
 Foreign key:
 - `sessions_userId_fkey`: `userId` -> `users(id)` ON DELETE CASCADE ON UPDATE CASCADE
 
-### addresses
-
-Tabel alamat pengguna.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| userId | VARCHAR(191) | NO | - | Foreign key ke `users.id` |
-| label | VARCHAR(50) | YES | NULL | Label alamat |
-| recipientName | VARCHAR(100) | NO | - | Nama penerima |
-| phone | VARCHAR(20) | NO | - | Nomor telepon |
-| province | VARCHAR(100) | NO | - | Provinsi |
-| city | VARCHAR(100) | NO | - | Kota |
-| district | VARCHAR(100) | YES | NULL | Kecamatan |
-| postalCode | VARCHAR(10) | YES | NULL | Kode pos |
-| addressDetail | TEXT | NO | - | Detail alamat |
-| isDefault | BOOLEAN | NO | false | Alamat default |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
-
-Index:
-- `addresses_userId_idx` (`userId`)
-
-Foreign key:
-- `addresses_userId_fkey`: `userId` -> `users(id)` ON DELETE CASCADE ON UPDATE CASCADE
-
-### filter_groups
-
-Tabel group filter.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| key | VARCHAR(50) | NO | - | Unique, identitas filter publik, tidak berubah setelah dibuat |
-| label | VARCHAR(100) | NO | - | Label tampilan |
-| description | VARCHAR(500) | YES | NULL | Deskripsi group |
-| type | ENUM('MULTI_SELECT','SINGLE_SELECT') | NO | MULTI_SELECT | Tipe pilihan |
-| isSystem | BOOLEAN | NO | false | Group sistem (mis. `tag`) tidak boleh dihapus |
-| isFilterable | BOOLEAN | NO | true | Dapat dipakai sebagai filter |
-| isActive | BOOLEAN | NO | true | Status aktif |
-| sortOrder | INT | NO | 0 | Urutan tampil |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
-
-Index:
-- `filter_groups_key_key` UNIQUE (`key`)
-- `filter_groups_isActive_sortOrder_idx` (`isActive`, `sortOrder`)
-
-Catatan: group dengan `key = "tag"` adalah filter sistem untuk tag produk.
-
-### filter_options
-
-Tabel opsi filter dalam satu group.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| groupId | VARCHAR(191) | NO | - | Foreign key ke `filter_groups.id` |
-| label | VARCHAR(100) | NO | - | Label tampilan |
-| slug | VARCHAR(120) | NO | - | Slug opsi |
-| description | TEXT | YES | NULL | Deskripsi opsi |
-| image | VARCHAR(255) | YES | NULL | URL gambar |
-| icon | VARCHAR(100) | YES | NULL | Nama ikon |
-| color | VARCHAR(7) | YES | NULL | Kode warna |
-| metaTitle | VARCHAR(150) | YES | NULL | Judul meta |
-| metaDescription | VARCHAR(300) | YES | NULL | Deskripsi meta |
-| isActive | BOOLEAN | NO | true | Status aktif |
-| sortOrder | INT | NO | 0 | Urutan tampil |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
-
-Index:
-- `filter_options_groupId_slug_key` UNIQUE (`groupId`, `slug`)
-- `filter_options_groupId_isActive_sortOrder_idx` (`groupId`, `isActive`, `sortOrder`)
-- `filter_options_slug_idx` (`slug`)
-
-Foreign key:
-- `filter_options_groupId_fkey`: `groupId` -> `filter_groups(id)` ON DELETE CASCADE ON UPDATE CASCADE
-
-### product_filter_values
-
-Tabel join produk dan opsi filter.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| productId | VARCHAR(191) | NO | - | Foreign key ke `products.id` |
-| optionId | VARCHAR(191) | NO | - | Foreign key ke `filter_options.id` |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-
-Primary key: `(productId, optionId)`
-
-Index:
-- `product_filter_values_optionId_idx` (`optionId`)
-- `product_filter_values_productId_idx` (`productId`)
-
-Foreign key:
-- `product_filter_values_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
-- `product_filter_values_optionId_fkey`: `optionId` -> `filter_options(id)` ON DELETE CASCADE ON UPDATE CASCADE
-
-### products
-
-Tabel produk katalog.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| name | VARCHAR(150) | NO | - | Nama produk |
-| slug | VARCHAR(180) | NO | - | Unique, pola huruf kecil/angka/tanda hubung |
-| sku | VARCHAR(50) | YES | NULL | Unique (opsional) |
-| description | TEXT | NO | - | Deskripsi produk |
-| shortDescription | VARCHAR(500) | YES | NULL | Deskripsi singkat |
-| price | INT | NO | - | Harga Rupiah bulat tanpa desimal |
-| discountPrice | INT | YES | NULL | Harga diskon |
-| stock | INT | NO | 0 | Stok |
-| weight | INT | NO | 0 | Berat |
-| mainImage | VARCHAR(255) | YES | NULL | Gambar utama |
-| status | ENUM('DRAFT','ACTIVE','ARCHIVED') | NO | DRAFT | Status produk |
-| isFeatured | BOOLEAN | NO | false | Produk unggulan |
-| views | INT | NO | 0 | Jumlah dilihat |
-| publishedAt | DATETIME(3) | YES | NULL | Waktu publikasi |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
-
-Index:
-- `products_slug_key` UNIQUE (`slug`)
-- `products_sku_key` UNIQUE (`sku`)
-- `products_status_idx` (`status`)
-- `products_isFeatured_idx` (`isFeatured`)
-- `products_status_createdAt_idx` (`status`, `createdAt`)
-
-### product_images
-
-Tabel gambar produk.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| productId | VARCHAR(191) | NO | - | Foreign key ke `products.id` |
-| url | VARCHAR(255) | NO | - | URL gambar |
-| alt | VARCHAR(200) | YES | NULL | Teks alternatif |
-| isPrimary | BOOLEAN | NO | false | Gambar utama |
-| sortOrder | INT | NO | 0 | Urutan tampil |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-
-Index:
-- `product_images_productId_idx` (`productId`)
-- `product_images_primary_idx` (`productId`, `isPrimary`)
-
-Foreign key:
-- `product_images_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
-
-### carts
-
-Tabel keranjang belanja.
-
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| userId | VARCHAR(191) | NO | - | Foreign key ke `users.id` |
-| productId | VARCHAR(191) | NO | - | Foreign key ke `products.id` |
-| quantity | INT | NO | 1 | Jumlah |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
-
-Index:
-- `carts_userId_productId_key` UNIQUE (`userId`, `productId`)
-- `carts_userId_idx` (`userId`)
-
-Foreign key:
-- `carts_userId_fkey`: `userId` -> `users(id)` ON DELETE CASCADE ON UPDATE CASCADE
-- `carts_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
+Catatan: cookie menyimpan token mentah; DB hanya menyimpan hash.
 
 ### orders
 
-Tabel pesanan.
+Tabel pesanan Midtrans. Satu produk per pesanan (tanpa cart).
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
-| orderNumber | VARCHAR(50) | NO | - | Unique |
-| userId | VARCHAR(191) | NO | - | Foreign key ke `users.id` |
-| addressId | VARCHAR(191) | YES | NULL | Foreign key ke `addresses.id` |
-| subtotal | INT | NO | 0 | Subtotal |
-| shippingCost | INT | NO | 0 | Biaya kirim |
-| discount | INT | NO | 0 | Diskon |
-| totalAmount | INT | NO | 0 | Total pembayaran |
-| status | ENUM('PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED','REFUNDED') | NO | PENDING | Status pesanan |
-| paymentStatus | ENUM('UNPAID','PENDING','PAID','FAILED','EXPIRED','REFUNDED') | NO | UNPAID | Status pembayaran |
-| notes | TEXT | YES | NULL | Catatan |
-| shippingCourier | VARCHAR(50) | YES | NULL | Kurir |
-| shippingService | VARCHAR(50) | YES | NULL | Layanan kirim |
-| trackingNumber | VARCHAR(100) | YES | NULL | Nomor resi |
+| orderNumber | VARCHAR(50) | NO | - | Unique, `order_id` ke Midtrans |
+| accessToken | VARCHAR(64) | NO | - | Unique, token akses halaman konfirmasi |
+| status | ENUM(OrderStatus) | NO | PENDING | Status pesanan |
+| currency | VARCHAR(3) | NO | 'IDR' | Mata uang |
+| productId | VARCHAR(191) | YES | NULL | FK ke `products.id` (opsional) |
+| productName | VARCHAR(150) | NO | - | Snapshot nama produk |
+| productSlug | VARCHAR(180) | YES | NULL | Snapshot slug produk |
+| unitPrice | INT | NO | - | Snapshot harga satuan (Rupiah) |
+| quantity | INT | NO | - | Jumlah |
+| subtotal | INT | NO | - | Subtotal (Rupiah) |
+| discountAmount | INT | NO | 0 | Diskon (Rupiah) |
+| grossAmount | INT | NO | - | Total tagihan ke Midtrans (Rupiah) |
+| customText | TEXT | YES | NULL | Catatan/custom text pembeli |
+| customerName | VARCHAR(150) | NO | - | Nama pembeli |
+| customerEmail | VARCHAR(191) | NO | - | Email pembeli |
+| customerPhone | VARCHAR(30) | NO | - | Telepon pembeli |
+| snapToken | VARCHAR(255) | YES | NULL | Token Snap Midtrans |
+| redirectUrl | VARCHAR(500) | YES | NULL | Redirect URL Midtrans |
+| midtransTransactionId | VARCHAR(100) | YES | NULL | ID transaksi Midtrans |
+| midtransPaymentType | VARCHAR(50) | YES | NULL | Tipe pembayaran Midtrans |
+| midtransFraudStatus | VARCHAR(30) | YES | NULL | Fraud status Midtrans |
+| midtransStatus | VARCHAR(50) | YES | NULL | Status transaksi Midtrans terakhir |
 | paidAt | DATETIME(3) | YES | NULL | Waktu dibayar |
 | expiredAt | DATETIME(3) | YES | NULL | Waktu kedaluwarsa |
 | createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
 
 Index:
 - `orders_orderNumber_key` UNIQUE (`orderNumber`)
-- `orders_userId_idx` (`userId`)
+- `orders_accessToken_key` UNIQUE (`accessToken`)
 - `orders_status_idx` (`status`)
-- `orders_paymentStatus_idx` (`paymentStatus`)
 - `orders_createdAt_idx` (`createdAt`)
 
 Foreign key:
-- `orders_userId_fkey`: `userId` -> `users(id)` ON DELETE RESTRICT ON UPDATE CASCADE
-- `orders_addressId_fkey`: `addressId` -> `addresses(id)` ON DELETE SET NULL ON UPDATE CASCADE
+- `orders_productId_fkey`: `productId` -> `products(id)` ON DELETE SET NULL ON UPDATE CASCADE
 
-### order_items
+Catatan: data produk/harga disimpan sebagai snapshot agar riwayat order tetap valid meskipun produk berubah atau dihapus.
 
-Tabel item pesanan.
+### payment_events
 
-| Kolom | Tipe | Null | Default | Keterangan |
-| --- | --- | --- | --- | --- |
-| id | VARCHAR(191) | NO | CUID | Primary key |
-| orderId | VARCHAR(191) | NO | - | Foreign key ke `orders.id` |
-| productId | VARCHAR(191) | NO | - | Foreign key ke `products.id` |
-| productName | VARCHAR(150) | NO | - | Snapshot nama produk |
-| productSku | VARCHAR(50) | YES | NULL | Snapshot SKU produk |
-| productImage | VARCHAR(255) | YES | NULL | Snapshot gambar produk |
-| price | INT | NO | - | Snapshot harga |
-| quantity | INT | NO | - | Jumlah |
-| subtotal | INT | NO | - | Subtotal item |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-
-Index:
-- `order_items_orderId_idx` (`orderId`)
-- `order_items_productId_idx` (`productId`)
-
-Foreign key:
-- `order_items_orderId_fkey`: `orderId` -> `orders(id)` ON DELETE CASCADE ON UPDATE CASCADE
-- `order_items_productId_fkey`: `productId` -> `products(id)` ON DELETE RESTRICT ON UPDATE CASCADE
-
-### payments
-
-Tabel pembayaran (Midtrans).
+Tabel audit dan idempotensi notifikasi webhook Midtrans.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
-| orderId | VARCHAR(191) | NO | - | Foreign key ke `orders.id` |
-| paymentMethod | VARCHAR(50) | YES | NULL | Metode pembayaran |
-| paymentChannel | VARCHAR(50) | YES | NULL | Channel pembayaran |
-| midtransOrderId | VARCHAR(100) | YES | NULL | ID order Midtrans |
+| orderId | VARCHAR(191) | YES | NULL | FK ke `orders.id` (opsional) |
+| orderNumber | VARCHAR(50) | NO | - | `order_id` dari payload |
+| eventKey | VARCHAR(64) | NO | - | Unique, SHA-256 raw body notifikasi |
 | midtransTransactionId | VARCHAR(100) | YES | NULL | ID transaksi Midtrans |
-| transactionStatus | VARCHAR(30) | YES | NULL | Status transaksi |
-| fraudStatus | VARCHAR(20) | YES | NULL | Status fraud |
-| grossAmount | INT | NO | - | Jumlah bruto |
-| vaNumber | VARCHAR(50) | YES | NULL | Nomor VA |
-| paymentCode | VARCHAR(50) | YES | NULL | Kode pembayaran |
-| billKey | VARCHAR(50) | YES | NULL | Bill key |
-| billerCode | VARCHAR(50) | YES | NULL | Biller code |
-| pdfUrl | VARCHAR(255) | YES | NULL | URL PDF |
-| snapToken | VARCHAR(255) | YES | NULL | Token Snap |
-| snapRedirectUrl | VARCHAR(255) | YES | NULL | URL redirect Snap |
-| transactionTime | DATETIME(3) | YES | NULL | Waktu transaksi |
-| settlementTime | DATETIME(3) | YES | NULL | Waktu settlement |
-| expiryTime | DATETIME(3) | YES | NULL | Waktu kedaluwarsa |
-| rawResponse | JSON | YES | NULL | Respons mentah |
-| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
+| transactionStatus | VARCHAR(50) | NO | - | Status transaksi dari payload |
+| fraudStatus | VARCHAR(30) | YES | NULL | Fraud status |
+| statusCode | VARCHAR(10) | YES | NULL | Kode status HTTP Midtrans |
+| grossAmount | VARCHAR(30) | YES | NULL | Nominal mentah dari payload (string) |
+| signatureVerified | BOOLEAN | NO | false | Hasil verifikasi signature |
+| rawPayload | JSON | NO | - | Payload notifikasi mentah |
+| receivedAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu diterima |
+| processedAt | DATETIME(3) | YES | NULL | Waktu diproses |
 
 Index:
-- `payments_orderId_idx` (`orderId`)
-- `payments_midtransTransactionId_idx` (`midtransTransactionId`)
-- `payments_transactionStatus_idx` (`transactionStatus`)
+- `payment_events_eventKey_key` UNIQUE (`eventKey`)
+- `payment_events_orderNumber_idx` (`orderNumber`)
 
 Foreign key:
-- `payments_orderId_fkey`: `orderId` -> `orders(id)` ON DELETE CASCADE ON UPDATE CASCADE
+- `payment_events_orderId_fkey`: `orderId` -> `orders(id)` ON DELETE SET NULL ON UPDATE CASCADE
 
-### payment_logs
+Catatan: `eventKey` mencegah pemrosesan ganda (idempotent). Event tetap berguna untuk audit walau order tidak ditemukan.
 
-Tabel log pembayaran.
+### site_settings
+
+Tabel singleton pengaturan situs.
+
+| Kolom | Tipe | Null | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(20) | NO | 'default' | Primary key (singleton) |
+| whatsappNumber | VARCHAR(20) | NO | - | Nomor WhatsApp |
+| instagramUsername | VARCHAR(100) | NO | - | Username Instagram |
+| instagramUrl | VARCHAR(255) | NO | - | URL Instagram |
+| email | VARCHAR(191) | YES | NULL | Email kontak |
+| address | TEXT | NO | - | Alamat |
+| openingHours | TEXT | NO | - | Jam operasional |
+| mapLatitude | DECIMAL(10,7) | NO | - | Latitude peta |
+| mapLongitude | DECIMAL(10,7) | NO | - | Longitude peta |
+| mapUrl | VARCHAR(500) | NO | - | URL peta |
+| aboutTitle | VARCHAR(200) | NO | - | Judul about |
+| aboutDescription | TEXT | NO | - | Deskripsi about |
+| aboutImageUrl | VARCHAR(255) | YES | NULL | URL gambar about |
+| aboutSince | VARCHAR(50) | YES | NULL | Tahun/label "sejak" |
+| createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
+
+Catatan: hanya baris `id = "default"` yang dipakai aplikasi.
+
+### homepage_featured_products
+
+Tabel produk unggulan homepage.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
-| paymentId | VARCHAR(191) | YES | NULL | Foreign key ke `payments.id` |
-| orderId | VARCHAR(100) | YES | NULL | ID order |
-| transactionId | VARCHAR(100) | YES | NULL | ID transaksi |
-| transactionStatus | VARCHAR(30) | YES | NULL | Status transaksi |
-| statusCode | VARCHAR(10) | YES | NULL | Kode status |
-| fraudStatus | VARCHAR(20) | YES | NULL | Status fraud |
-| signatureKey | VARCHAR(255) | YES | NULL | Signature key |
-| payload | JSON | NO | - | Payload mentah |
-| ipAddress | VARCHAR(45) | YES | NULL | IP klien |
+| productId | VARCHAR(191) | NO | - | FK ke `products.id`, unique |
+| sortOrder | INT | NO | 0 | Urutan tampil |
+| isActive | BOOLEAN | NO | true | Status aktif |
 | createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
 
 Index:
-- `payment_logs_orderId_idx` (`orderId`)
-- `payment_logs_transactionId_idx` (`transactionId`)
-- `payment_logs_createdAt_idx` (`createdAt`)
+- `homepage_featured_products_productId_key` UNIQUE (`productId`)
+- `homepage_featured_products_isActive_sortOrder_idx` (`isActive`, `sortOrder`)
 
 Foreign key:
-- `payment_logs_paymentId_fkey`: `paymentId` -> `payments(id)` ON DELETE SET NULL ON UPDATE CASCADE
+- `homepage_featured_products_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
 
-### reviews
+### homepage_documents
 
-Tabel ulasan produk.
+Tabel dokumentasi/testimoni proyek di homepage.
 
 | Kolom | Tipe | Null | Default | Keterangan |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(191) | NO | CUID | Primary key |
-| userId | VARCHAR(191) | NO | - | Foreign key ke `users.id` |
-| productId | VARCHAR(191) | NO | - | Foreign key ke `products.id` |
-| orderId | VARCHAR(191) | YES | NULL | Foreign key ke `orders.id` |
-| rating | INT | NO | - | Rating 1-5 |
-| comment | TEXT | YES | NULL | Komentar |
-| isVisible | BOOLEAN | NO | true | Tampil di publik |
+| title | VARCHAR(150) | NO | - | Judul dokumentasi |
+| tag | VARCHAR(100) | NO | - | Label/tag singkat |
+| quote | TEXT | NO | - | Kutipan/testimoni |
+| imageUrl | VARCHAR(255) | NO | - | URL gambar |
+| sortOrder | INT | NO | 0 | Urutan tampil |
+| isActive | BOOLEAN | NO | true | Status aktif |
 | createdAt | DATETIME(3) | NO | CURRENT_TIMESTAMP(3) | Waktu dibuat |
-| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui (auto) |
+| updatedAt | DATETIME(3) | NO | - | Waktu diperbarui otomatis |
 
 Index:
-- `reviews_userId_productId_key` UNIQUE (`userId`, `productId`)
-- `reviews_productId_idx` (`productId`)
-- `reviews_rating_idx` (`rating`)
-
-Foreign key:
-- `reviews_userId_fkey`: `userId` -> `users(id)` ON DELETE CASCADE ON UPDATE CASCADE
-- `reviews_productId_fkey`: `productId` -> `products(id)` ON DELETE CASCADE ON UPDATE CASCADE
-- `reviews_orderId_fkey`: `orderId` -> `orders(id)` ON DELETE SET NULL ON UPDATE CASCADE
+- `homepage_documents_isActive_sortOrder_idx` (`isActive`, `sortOrder`)
 
 ## Relasi
 
-### Auth
-- `User` 1..* `Session` (hapus user menghapus session)
-- `User` 1..* `Address` (hapus user menghapus alamat)
+- `Product` 1..* `ProductImage` (`ON DELETE CASCADE`)
+- `FilterGroup` 1..* `FilterOption` (`ON DELETE CASCADE`)
+- `Product` *..* `FilterOption` melalui `ProductFilterValue` (`ON DELETE CASCADE` di kedua sisi)
+- `User` 1..* `Session` (`ON DELETE CASCADE`)
+- `Product` 1..* `Order` (`ON DELETE SET NULL`) — order menyimpan snapshot produk
+- `Order` 1..* `PaymentEvent` (`ON DELETE SET NULL`) — event menyimpan `orderNumber` untuk audit
+- `Product` 1..* `HomepageFeaturedProduct` (`ON DELETE CASCADE`, dan `productId` unique)
 
-### Filter system
-- `FilterGroup` 1..* `FilterOption` (hapus group menghapus opsi)
-- `Product` *..* `FilterOption` melalui `product_filter_values` (hapus produk/opsi menghapus nilai filter terkait)
+## Analisis desain
 
-### Product
-- `Product` 1..* `ProductImage` (hapus produk menghapus gambar)
+### Kekuatan desain saat ini
 
-### Cart
-- `User` 1..* `Cart` (hapus user menghapus keranjang)
-- `Product` 1..* `Cart` (hapus produk menghapus item keranjang)
+- **Sesuai domain nyata**: skema mengikuti fitur yang benar-benar ada (katalog, filter dinamis, auth admin, order Midtrans single-product, CMS homepage) sehingga sederhana dan mudah dipelihara.
+- **Integritas histori order terjaga**: `orders` menyimpan snapshot (`productName`, `productSlug`, `unitPrice`, `quantity`, `subtotal`, `discountAmount`, `grossAmount`) dan memakai `productId` nullable dengan `SET NULL`, sehingga riwayat tetap valid saat produk berubah/dihapus.
+- **Idempotensi webhook Midtrans**: `payment_events.eventKey` unik (hash raw body) + `rawPayload` JSON memberi audit trail dan mencegah pemrosesan ganda.
+- **Keamanan session**: token mentah tidak disimpan; hanya hash SHA-256 (`sessions.tokenHash`) yang disimpan.
+- **Filter fleksibel**: model `FilterGroup`/`FilterOption`/`ProductFilterValue` mendukung group dinamis (termasuk group sistem `tag`) dengan constraint unik yang tepat (`groupId+slug`, PK komposit join table).
+- **Harga konsisten**: seluruh nominal uang memakai `Int` Rupiah (tanpa floating point).
+- **Index query utama tersedia**: status/waktu produk, active+sortOrder untuk filter/homepage, lookup session token/user/expiry, order status/createdAt, payment event by orderNumber/eventKey.
 
-### Orders
-- `User` 1..* `Order` (hapus user dibatasi / restrict)
-- `Address` 1..* `Order` (hapus alamat set null)
-- `Order` 1..* `OrderItem` (hapus order menghapus item)
-- `Product` 1..* `OrderItem` (hapus produk dibatasi / restrict)
+### Trade-off / batasan yang perlu disadari
 
-### Payments
-- `Order` 1..* `Payment` (hapus order menghapus pembayaran)
-- `Payment` 1..* `PaymentLog` (hapus payment set null pada log)
+- **Tanpa constraint CHECK DB**: validasi seperti `price >= 0`, `quantity > 0`, `grossAmount = subtotal - discountAmount`, dan "hanya 1 gambar primary per produk" dijaga di aplikasi, bukan constraint database.
+- **Denormalisasi yang disengaja**: snapshot order dan `payment_events.orderNumber` menduplikasi data untuk ketahanan histori/audit; ini benar untuk use case ini, tetapi harus tetap konsisten lewat kode (server-authoritative).
+- **Single-product order**: model `orders` belum mendukung cart/multi-item. Jika nanti butuh keranjang, perlu tabel `order_items` dan penyesuaian alur pembayaran.
+- **Singleton `site_settings` konvensional**: keunikan baris dijaga oleh PK tetap (`default`), bukan constraint "hanya 1 baris" khusus.
+- **`PaymentEvent.rawPayload` dapat membesar**: baik untuk audit, tetapi perlu kebijakan retensi/arsip jika volume notifikasi tinggi.
+- **Tidak ada soft-delete generik**: penghapusan memakai hard delete + cascade/set-null sesuai relasi; untuk data bisnis penting (order/payment event) histori dipertahankan dengan snapshot/set-null.
 
-### Reviews
-- `User` 1..* `Review` (hapus user menghapus ulasan)
-- `Product` 1..* `Review` (hapus produk menghapus ulasan)
-- `Order` 1..* `Review` (hapus order set null)
+### Kesesuaian dengan implementasi
 
-## Catatan
-
-- Nama tabel fisik sesuai DBML: `users`, `sessions`, `addresses`, `filter_groups`, `filter_options`, `product_filter_values`, `products`, `product_images`, `carts`, `orders`, `order_items`, `payments`, `payment_logs`, `reviews`.
-- Harga selalu bilangan bulat (Rupiah), tanpa desimal atau string mata uang di database.
-- Produk `DRAFT`/`ARCHIVED` tidak tampil di katalog publik.
-- Opsi filter nonaktif tidak bisa dipilih baru, tetapi tetap dipertahankan jika sudah terpasang pada produk.
-- Tipe `SINGLE_SELECT` hanya boleh punya satu opsi terpilih per group (validasi di Server Action).
-- Menghapus group/opsi yang dipakai produk menghapus nilai filter terkait.
-- Session menyimpan SHA-256 hash token, bukan token mentah.
+- Katalog publik membatasi query ke produk `ACTIVE` dan filter/opsi aktif.
+- Halaman admin terlindungi `requireAdmin()`; session dicabut dengan menghapus row session.
+- Order dibuat server-side, harga dihitung ulang dari DB, dan status final diputuskan webhook Midtrans (`/api/midtrans/notification`) secara idempoten.
+- Homepage/CMS memakai tabel `site_settings`, `homepage_featured_products`, dan `homepage_documents`.
 
 ## ERD (Mermaid)
 
 ```mermaid
 erDiagram
     users ||--o{ sessions : "has"
-    users ||--o{ addresses : "has"
-    users ||--o{ carts : "has"
-    users ||--o{ orders : "places"
-    users ||--o{ reviews : "writes"
-
     filter_groups ||--o{ filter_options : "has"
-    products ||--o{ product_filter_values : "has"
-    filter_options ||--o{ product_filter_values : "used in"
-
     products ||--o{ product_images : "has"
-    products ||--o{ carts : "in"
-    products ||--o{ order_items : "ordered as"
-    products ||--o{ reviews : "reviewed"
-
-    addresses ||--o{ orders : "ships to"
-    orders ||--o{ order_items : "contains"
-    orders ||--o{ payments : "paid by"
-    orders ||--o{ reviews : "linked"
-
-    payments ||--o{ payment_logs : "logs"
+    products ||--o{ product_filter_values : "has"
+    filter_options ||--o{ product_filter_values : "used by"
+    products ||--o{ orders : "snapshot source (optional)"
+    orders ||--o{ payment_events : "has"
+    products ||--o{ homepage_featured_products : "featured as"
 
     users {
         varchar id PK
         varchar email UK
         varchar name
         varchar passwordHash
-        varchar phone
-        varchar avatar
-        enum role
         boolean isActive
         datetime lastLoginAt
         datetime createdAt
@@ -522,30 +421,12 @@ erDiagram
         varchar userAgent
     }
 
-    addresses {
-        varchar id PK
-        varchar userId FK
-        varchar label
-        varchar recipientName
-        varchar phone
-        varchar province
-        varchar city
-        varchar district
-        varchar postalCode
-        text addressDetail
-        boolean isDefault
-        datetime createdAt
-        datetime updatedAt
-    }
-
     filter_groups {
         varchar id PK
         varchar key UK
         varchar label
-        varchar description
         enum type
         boolean isSystem
-        boolean isFilterable
         boolean isActive
         int sortOrder
         datetime createdAt
@@ -557,12 +438,6 @@ erDiagram
         varchar groupId FK
         varchar label
         varchar slug
-        text description
-        varchar image
-        varchar icon
-        varchar color
-        varchar metaTitle
-        varchar metaDescription
         boolean isActive
         int sortOrder
         datetime createdAt
@@ -579,18 +454,9 @@ erDiagram
         varchar id PK
         varchar name
         varchar slug UK
-        varchar sku UK
         text description
-        varchar shortDescription
         int price
-        int discountPrice
-        int stock
-        int weight
-        varchar mainImage
         enum status
-        boolean isFeatured
-        int views
-        datetime publishedAt
         datetime createdAt
         datetime updatedAt
     }
@@ -605,96 +471,88 @@ erDiagram
         datetime createdAt
     }
 
-    carts {
-        varchar id PK
-        varchar userId FK
-        varchar productId FK
-        int quantity
-        datetime createdAt
-        datetime updatedAt
-    }
-
     orders {
         varchar id PK
         varchar orderNumber UK
-        varchar userId FK
-        varchar addressId FK
-        int subtotal
-        int shippingCost
-        int discount
-        int totalAmount
+        varchar accessToken UK
         enum status
-        enum paymentStatus
-        text notes
-        varchar shippingCourier
-        varchar shippingService
-        varchar trackingNumber
+        varchar currency
+        varchar productId FK
+        varchar productName
+        varchar productSlug
+        int unitPrice
+        int quantity
+        int subtotal
+        int discountAmount
+        int grossAmount
+        text customText
+        varchar customerName
+        varchar customerEmail
+        varchar customerPhone
+        varchar snapToken
+        varchar redirectUrl
+        varchar midtransTransactionId
+        varchar midtransPaymentType
+        varchar midtransFraudStatus
+        varchar midtransStatus
         datetime paidAt
         datetime expiredAt
         datetime createdAt
         datetime updatedAt
     }
 
-    order_items {
+    payment_events {
         varchar id PK
         varchar orderId FK
-        varchar productId FK
-        varchar productName
-        varchar productSku
-        varchar productImage
-        int price
-        int quantity
-        int subtotal
-        datetime createdAt
-    }
-
-    payments {
-        varchar id PK
-        varchar orderId FK
-        varchar paymentMethod
-        varchar paymentChannel
-        varchar midtransOrderId
+        varchar orderNumber
+        varchar eventKey UK
         varchar midtransTransactionId
         varchar transactionStatus
         varchar fraudStatus
-        int grossAmount
-        varchar vaNumber
-        varchar paymentCode
-        varchar billKey
-        varchar billerCode
-        varchar pdfUrl
-        varchar snapToken
-        varchar snapRedirectUrl
-        datetime transactionTime
-        datetime settlementTime
-        datetime expiryTime
-        json rawResponse
+        varchar statusCode
+        varchar grossAmount
+        boolean signatureVerified
+        json rawPayload
+        datetime receivedAt
+        datetime processedAt
+    }
+
+    site_settings {
+        varchar id PK
+        varchar whatsappNumber
+        varchar instagramUsername
+        varchar instagramUrl
+        varchar email
+        text address
+        text openingHours
+        decimal mapLatitude
+        decimal mapLongitude
+        varchar mapUrl
+        varchar aboutTitle
+        text aboutDescription
+        varchar aboutImageUrl
+        varchar aboutSince
         datetime createdAt
         datetime updatedAt
     }
 
-    payment_logs {
+    homepage_featured_products {
         varchar id PK
-        varchar paymentId FK
-        varchar orderId
-        varchar transactionId
-        varchar transactionStatus
-        varchar statusCode
-        varchar fraudStatus
-        varchar signatureKey
-        json payload
-        varchar ipAddress
+        varchar productId FK,UK
+        int sortOrder
+        boolean isActive
         datetime createdAt
+        datetime updatedAt
     }
 
-    reviews {
+    homepage_documents {
         varchar id PK
-        varchar userId FK
-        varchar productId FK
-        varchar orderId FK
-        int rating
-        text comment
-        boolean isVisible
+        varchar title
+        varchar tag
+        text quote
+        varchar imageUrl
+        int sortOrder
+        boolean isActive
         datetime createdAt
         datetime updatedAt
     }
