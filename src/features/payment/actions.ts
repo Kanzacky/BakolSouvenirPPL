@@ -1,6 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+
+import { getCurrentUser } from "@/features/auth/dal";
+import { prisma } from "@/lib/prisma";
 
 import { createSnapTransaction, isMidtransConfigured } from "./midtrans";
 import { checkOrderRateLimit } from "./order-rate-limit";
@@ -9,6 +13,7 @@ import {
   findActiveProductForOrder,
   markOrderFailed,
   saveSnapToken,
+  type PendingOrderItem,
 } from "./orders";
 import { computeOrderAmounts } from "./pricing";
 import type { CreateOrderResult } from "./types";
@@ -25,9 +30,146 @@ async function getClientIp(): Promise<string> {
   return headerList.get("x-real-ip")?.trim() || "unknown";
 }
 
-// Membuat order PENDING lalu meminta snap token ke Midtrans.
-// Harga & total SELALU dihitung ulang di server dari produk di database;
-// tidak ada harga/total dari client yang dipercaya.
+async function requireCustomer() {
+  const user = await getCurrentUser();
+
+  if (!user || user.role !== "CUSTOMER") {
+    return null;
+  }
+
+  return user;
+}
+
+async function rateLimited() {
+  const ip = await getClientIp();
+  return !checkOrderRateLimit(`order:${ip}`).allowed;
+}
+
+// Membuat order PENDING (bisa banyak produk) lalu meminta snap token.
+// Harga & total SELALU dihitung ulang di server dari produk di database.
+async function placeOrder(args: {
+  items: PendingOrderItem[];
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  purchasedCartIds?: string[];
+}): Promise<CreateOrderResult> {
+  if (!isMidtransConfigured()) {
+    return {
+      ok: false,
+      error:
+        "Pembayaran belum dikonfigurasi. Hubungi pengelola toko atau coba lagi nanti.",
+    };
+  }
+
+  if (await rateLimited()) {
+    return {
+      ok: false,
+      error: "Terlalu banyak permintaan. Coba lagi sebentar.",
+    };
+  }
+
+  const grossAmount = args.items.reduce(
+    (sum, item) => sum + item.amounts.grossAmount,
+    0,
+  );
+
+  if (args.items.length === 0 || grossAmount < 1) {
+    return { ok: false, error: "Total pembayaran tidak valid." };
+  }
+
+  const order = await createPendingOrder({
+    items: args.items,
+    customerName: args.customerName,
+    customerEmail: args.customerEmail,
+    customerPhone: args.customerPhone,
+  });
+
+  try {
+    const snap = await createSnapTransaction({
+      orderNumber: order.orderNumber,
+      items: args.items,
+      grossAmount,
+      customerName: args.customerName,
+      customerEmail: args.customerEmail,
+      customerPhone: args.customerPhone,
+    });
+
+    await saveSnapToken(order.id, snap.token, snap.redirectUrl);
+
+    if (args.purchasedCartIds?.length) {
+      await prisma.cartItem.deleteMany({
+        where: { id: { in: args.purchasedCartIds } },
+      });
+      revalidatePath("/keranjang");
+    }
+
+    return {
+      ok: true,
+      orderNumber: order.orderNumber,
+      accessToken: order.accessToken,
+      snapToken: snap.token,
+      redirectUrl: snap.redirectUrl,
+      grossAmount,
+    };
+  } catch (error) {
+    console.error("[midtrans] gagal membuat transaksi Snap", error);
+    await markOrderFailed(order.id).catch(() => undefined);
+
+    return {
+      ok: false,
+      error:
+        "Gagal menghubungi payment gateway. Pesanan belum diproses; coba lagi.",
+    };
+  }
+}
+
+// Checkout beberapa item keranjang sekaligus (gaya Shopee).
+export async function checkoutCart(
+  cartItemIds: string[],
+  customerPhone: string,
+): Promise<CreateOrderResult> {
+  const user = await requireCustomer();
+
+  if (!user) {
+    return {
+      ok: false,
+      error: "Silakan masuk sebagai pelanggan sebelum memesan.",
+      requiresAuth: true,
+    };
+  }
+
+  if (!Array.isArray(cartItemIds) || cartItemIds.length === 0) {
+    return { ok: false, error: "Pilih minimal satu produk untuk checkout." };
+  }
+
+  const cartItems = await prisma.cartItem.findMany({
+    where: { id: { in: cartItemIds }, userId: user.id },
+    include: { product: true },
+  });
+
+  if (cartItems.length !== cartItemIds.length) {
+    return { ok: false, error: "Ada item keranjang yang tidak ditemukan." };
+  }
+
+  const items: PendingOrderItem[] = cartItems.map((entry) => ({
+    productId: entry.product.id,
+    productName: entry.product.name,
+    productSlug: entry.product.slug,
+    amounts: computeOrderAmounts(entry.product.price, entry.quantity),
+    customText: entry.customText ?? "",
+  }));
+
+  return placeOrder({
+    items,
+    customerName: user.name,
+    customerEmail: user.email,
+    customerPhone,
+    purchasedCartIds: cartItemIds,
+  });
+}
+
+// Checkout satu produk langsung dari halaman katalog.
 export async function createOrderAndSnapToken(
   formData: FormData,
 ): Promise<CreateOrderResult> {
@@ -41,21 +183,13 @@ export async function createOrderAndSnapToken(
     };
   }
 
-  if (!isMidtransConfigured()) {
+  const user = await requireCustomer();
+
+  if (!user) {
     return {
       ok: false,
-      error:
-        "Pembayaran belum dikonfigurasi. Hubungi pengelola toko atau coba lagi nanti.",
-    };
-  }
-
-  const ip = await getClientIp();
-  const rateLimit = checkOrderRateLimit(`order:${ip}`);
-
-  if (!rateLimit.allowed) {
-    return {
-      ok: false,
-      error: "Terlalu banyak permintaan. Coba lagi sebentar.",
+      error: "Silakan masuk sebagai pelanggan sebelum memesan.",
+      requiresAuth: true,
     };
   }
 
@@ -66,53 +200,18 @@ export async function createOrderAndSnapToken(
   }
 
   // Teks custom disimpan apa adanya (tanpa mengubah harga).
-  const amounts = computeOrderAmounts(product.price, parsed.data.quantity);
-
-  if (amounts.grossAmount < 1) {
-    return { ok: false, error: "Total pembayaran tidak valid." };
-  }
-
-  const order = await createPendingOrder({
-    productId: product.id,
-    productName: product.name,
-    productSlug: product.slug,
-    amounts,
-    customText: parsed.data.customText,
-    customerName: parsed.data.customerName,
-    customerEmail: parsed.data.customerEmail,
+  return placeOrder({
+    items: [
+      {
+        productId: product.id,
+        productName: product.name,
+        productSlug: product.slug,
+        amounts: computeOrderAmounts(product.price, parsed.data.quantity),
+        customText: parsed.data.customText,
+      },
+    ],
+    customerName: user.name,
+    customerEmail: user.email,
     customerPhone: parsed.data.customerPhone,
   });
-
-  try {
-    const snap = await createSnapTransaction({
-      orderNumber: order.orderNumber,
-      productId: product.id,
-      productName: product.name,
-      amounts,
-      customText: parsed.data.customText,
-      customerName: parsed.data.customerName,
-      customerEmail: parsed.data.customerEmail,
-      customerPhone: parsed.data.customerPhone,
-    });
-
-    await saveSnapToken(order.id, snap.token, snap.redirectUrl);
-
-    return {
-      ok: true,
-      orderNumber: order.orderNumber,
-      accessToken: order.accessToken,
-      snapToken: snap.token,
-      redirectUrl: snap.redirectUrl,
-      grossAmount: amounts.grossAmount,
-    };
-  } catch (error) {
-    console.error("[midtrans] gagal membuat transaksi Snap", error);
-    await markOrderFailed(order.id).catch(() => undefined);
-
-    return {
-      ok: false,
-      error:
-        "Gagal menghubungi payment gateway. Pesanan belum diproses; coba lagi.",
-    };
-  }
 }

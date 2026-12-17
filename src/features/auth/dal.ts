@@ -12,6 +12,7 @@ export type CurrentUser = {
   id: string;
   name: string;
   email: string;
+  role: "ADMIN" | "CUSTOMER";
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -30,6 +31,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
           id: true,
           name: true,
           email: true,
+          role: true,
           isActive: true,
         },
       },
@@ -44,13 +46,14 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
+    role: session.user.role,
   };
 });
 
 export async function requireAdmin() {
   const user = await getCurrentUser();
 
-  if (!user) {
+  if (!user || user.role !== "ADMIN") {
     redirect("/admin/login");
   }
 

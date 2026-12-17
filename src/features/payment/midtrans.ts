@@ -53,10 +53,13 @@ function getSnap() {
 
 export type CreateSnapTransactionInput = {
   orderNumber: string;
-  productId: string;
-  productName: string;
-  amounts: OrderAmounts;
-  customText: string;
+  items: {
+    productId: string;
+    productName: string;
+    amounts: OrderAmounts;
+    customText: string;
+  }[];
+  grossAmount: number;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -89,35 +92,40 @@ function truncate(value: string, max: number): string {
 export async function createSnapTransaction(
   input: CreateSnapTransactionInput,
 ): Promise<SnapTransactionResult> {
-  const { amounts } = input;
   const { firstName, lastName } = splitName(input.customerName);
 
-  const itemDetails = [
-    {
-      id: input.productId,
-      price: amounts.unitPrice,
-      quantity: amounts.quantity,
-      name: truncate(input.productName, 50),
-      category: "souvenir",
-      merchant_name: "Bakul Souvenir",
-    },
-  ];
+  const itemDetails = input.items.flatMap((item, index) => {
+    const lines = [
+      {
+        id: item.productId,
+        price: item.amounts.unitPrice,
+        quantity: item.amounts.quantity,
+        name: truncate(item.productName, 50),
+        category: "souvenir",
+        merchant_name: "Bakul Souvenir",
+      },
+    ];
 
-  if (amounts.discountAmount > 0) {
-    itemDetails.push({
-      id: "discount",
-      price: -amounts.discountAmount,
-      quantity: 1,
-      name: `Diskon kuantitas ${Math.round(amounts.discountRate * 100)}%`,
-      category: "souvenir",
-      merchant_name: "Bakul Souvenir",
-    });
-  }
+    if (item.amounts.discountAmount > 0) {
+      lines.push({
+        id: `discount-${index}`,
+        price: -item.amounts.discountAmount,
+        quantity: 1,
+        name: `Diskon kuantitas ${Math.round(item.amounts.discountRate * 100)}%`,
+        category: "souvenir",
+        merchant_name: "Bakul Souvenir",
+      });
+    }
+
+    return lines;
+  });
+
+  const first = input.items[0];
 
   const response = await getSnap().createTransaction({
     transaction_details: {
       order_id: input.orderNumber,
-      gross_amount: amounts.grossAmount,
+      gross_amount: input.grossAmount,
     },
     currency: MIDTRANS_CURRENCY,
     item_details: itemDetails,
@@ -128,10 +136,10 @@ export async function createSnapTransaction(
       phone: input.customerPhone,
     },
     custom_field1: truncate(input.orderNumber, 50),
-    custom_field2: input.customText ? truncate(input.customText, 255) : "",
+    custom_field2: first?.customText ? truncate(first.customText, 255) : "",
     metadata: {
-      product_id: input.productId,
-      quantity: amounts.quantity,
+      product_id: first?.productId,
+      quantity: first?.amounts.quantity,
     },
   });
 

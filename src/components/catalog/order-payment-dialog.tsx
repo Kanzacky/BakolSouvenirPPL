@@ -31,18 +31,26 @@ export function OrderPaymentDialog({
   product,
   triggerLabel = "Bayar sekarang",
   triggerClassName,
+  open,
+  onOpenChange,
+  initialQuantity = 1,
 }: {
   product: PublicProduct;
   triggerLabel?: string;
   triggerClassName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  initialQuantity?: number;
 }) {
   const router = useRouter();
 
-  const [open, setOpen] = useState(false);
-  const [quantity, setQuantity] = useState("1");
+  // Use controlled open state if provided, otherwise internal
+  const [internalOpen, setInternalOpen] = useState(false);
+  const dialogOpen = open ?? internalOpen;
+  const setDialogOpen = onOpenChange ?? setInternalOpen;
+
+  const [quantity, setQuantity] = useState(String(initialQuantity));
   const [customText, setCustomText] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -64,8 +72,6 @@ export function OrderPaymentDialog({
     formData.set("productId", product.id);
     formData.set("quantity", hasQuantity ? String(quantityNumber) : "1");
     formData.set("customText", customText);
-    formData.set("customerName", customerName);
-    formData.set("customerEmail", customerEmail);
     formData.set("customerPhone", customerPhone);
 
     setSubmitting(true);
@@ -74,6 +80,11 @@ export function OrderPaymentDialog({
       const result = await createOrderAndSnapToken(formData);
 
       if (!result.ok) {
+        if (result.requiresAuth) {
+          const next = `${window.location.pathname}${window.location.search}`;
+          router.push(`/login?next=${encodeURIComponent(next)}`);
+          return;
+        }
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
         return;
@@ -90,13 +101,13 @@ export function OrderPaymentDialog({
 
         window.snap.pay(result.snapToken, {
           onSuccess: () => {
-            setOpen(false);
+            setDialogOpen(false);
             router.push(
               `/pesanan/${result.orderNumber}?token=${encodeURIComponent(result.accessToken)}`,
             );
           },
           onPending: () => {
-            setOpen(false);
+            setDialogOpen(false);
             router.push(
               `/pesanan/${result.orderNumber}?token=${encodeURIComponent(result.accessToken)}`,
             );
@@ -124,13 +135,21 @@ export function OrderPaymentDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button type="button" className={triggerClassName}>
-          <CreditCard className="size-4" aria-hidden="true" />
-          {triggerLabel}
-        </button>
-      </DialogTrigger>
+    <Dialog
+      open={dialogOpen}
+      onOpenChange={(open) => {
+        setDialogOpen(open);
+        if (onOpenChange) onOpenChange(open);
+      }}
+    >
+      {open === undefined ? (
+        <DialogTrigger asChild>
+          <button type="button" className={triggerClassName}>
+            <CreditCard className="size-4" aria-hidden="true" />
+            {triggerLabel}
+          </button>
+        </DialogTrigger>
+      ) : null}
 
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto bg-white">
         <DialogHeader>
@@ -154,7 +173,7 @@ export function OrderPaymentDialog({
                 className="size-16 shrink-0 object-cover"
               />
             ) : (
-              <ImagePlaceholder className="size-16 shrink-0" label={product.name} compact />
+              <ImagePlaceholder className="size-16 shrink-0" label={`Contoh produk ${product.name}`} compact />
             )}
             <div className="min-w-0">
               <p className="truncate font-heading text-base font-semibold text-ink">
@@ -215,40 +234,6 @@ export function OrderPaymentDialog({
             <legend className="px-1 text-xs font-bold uppercase tracking-[0.2em] text-forest">
               Data pembeli
             </legend>
-
-            <div className="space-y-1.5">
-              <label htmlFor="pay-name" className="text-sm font-medium text-ink">
-                Nama pembeli
-              </label>
-              <Input
-                id="pay-name"
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-                placeholder="Nama lengkap"
-                className="border-forest/15"
-              />
-              {fieldErrors.customerName?.[0] ? (
-                <p className="text-xs text-red-600">{fieldErrors.customerName[0]}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="pay-email" className="text-sm font-medium text-ink">
-                Email
-              </label>
-              <Input
-                id="pay-email"
-                type="email"
-                value={customerEmail}
-                onChange={(event) => setCustomerEmail(event.target.value)}
-                placeholder="email@contoh.com"
-                className="border-forest/15"
-              />
-              {fieldErrors.customerEmail?.[0] ? (
-                <p className="text-xs text-red-600">{fieldErrors.customerEmail[0]}</p>
-              ) : null}
-            </div>
-
             <div className="space-y-1.5">
               <label htmlFor="pay-phone" className="text-sm font-medium text-ink">
                 Nomor telepon / WhatsApp
@@ -320,7 +305,8 @@ export function OrderPaymentDialog({
             {submitting ? "Memproses..." : "Lanjutkan ke pembayaran Midtrans"}
           </Button>
           <p className="mt-2 text-center text-xs text-ink/55">
-            Pembayaran diproses aman oleh Midtrans. Data kartu tidak disimpan di server kami.
+            Pembayaran diproses aman oleh Midtrans. Data kartu tidak disimpan di
+            server kami.
           </p>
         </div>
       </DialogContent>

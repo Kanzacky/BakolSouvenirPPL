@@ -14,7 +14,7 @@ const navItems = [
   { href: "/#kontak", label: "Kontak" },
 ];
 
-export function PublicHeader() {
+export function PublicHeader({ authSlot }: { authSlot?: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -71,6 +71,8 @@ export function PublicHeader() {
         </nav>
 
         <div className="flex items-center gap-1">
+          {authSlot}
+
           <button
             type="button"
             aria-label={open ? "Tutup menu" : "Buka menu"}

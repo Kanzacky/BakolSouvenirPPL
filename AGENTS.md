@@ -108,7 +108,11 @@ harus 8-72 karakter agar cocok dengan validasi login.
 - `src/app/(auth)/admin/login/` - login di route group terpisah agar tidak
   memakai layout admin yang memanggil `requireAdmin()`.
 - `src/features/auth/` - password, session, DAL, rate limit, validasi, login
-  dan logout Server Actions.
+  dan logout Server Actions. Menambah register pelanggan (role CUSTOMER) dan
+  login dua jalur: admin login tetap mengarah ke `/admin/produk`, login pelanggan
+  mengarah ke `/produk`. Checkout tidak memungkinkan tanpa session pelanggan.
+  Setelah login, user bisa memasukkan produk ke keranjang (`CartItem`) lewat
+  `src/features/cart/actions.ts`.
 - `src/features/catalog/` - tipe, parser filter admin/publik, repository query,
   cache tag publik, service, validasi, slug, dan seluruh Server Actions CRUD.
 - `src/components/admin/` - komponen khusus admin (shell, tabel, form, dialog,

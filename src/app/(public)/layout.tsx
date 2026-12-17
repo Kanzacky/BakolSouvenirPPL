@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
+import { PublicAuthMenu } from "@/components/public/public-auth-menu";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { getSiteUrl } from "@/lib/site";
@@ -24,7 +26,13 @@ export default function PublicLayout({
       <a href="#main-content" className="skip-link">
         Lewati ke konten utama
       </a>
-      <PublicHeader />
+      <PublicHeader
+        authSlot={
+          <Suspense fallback={null}>
+            <PublicAuthMenu />
+          </Suspense>
+        }
+      />
       <main id="main-content" className="flex-1">{children}</main>
       <PublicFooter />
     </div>

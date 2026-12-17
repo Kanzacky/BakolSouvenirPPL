@@ -45,6 +45,8 @@ model Product {
   images           ProductImage[]
   featuredEntries  HomepageFeaturedProduct[]
   orders           Order[]
+  orderItems       OrderItem[]
+  cartItems        CartItem[]
 
   @@index([status])
   @@index([createdAt])
@@ -120,11 +122,17 @@ model ProductFilterValue {
   @@map("product_filter_values")
 }
 
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
 model User {
   id           String    @id @default(cuid())
   email        String    @unique @db.VarChar(191)
   name         String    @db.VarChar(100)
   passwordHash String    @db.VarChar(255)
+  role         UserRole  @default(CUSTOMER)
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
 
@@ -132,8 +140,26 @@ model User {
   updatedAt DateTime @updatedAt
 
   sessions Session[]
+  cartItems CartItem[]
 
   @@map("users")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  quantity  Int      @default(1)
+  customText String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@map("cart_items")
 }
 
 model Session {
@@ -191,11 +217,36 @@ model Order {
   updatedAt DateTime @updatedAt
 
   product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
   paymentEvents PaymentEvent[]
 
   @@index([status])
   @@index([createdAt])
   @@map("orders")
+}
+
+// Baris produk dalam satu pesanan (satu pesanan bisa berisi beberapa produk).
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  productId      String?
+  productName    String  @db.VarChar(150)
+  productSlug    String? @db.VarChar(180)
+  unitPrice      Int
+  quantity       Int
+  subtotal       Int
+  discountAmount Int     @default(0)
+  grossAmount    Int
+  customText     String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
 }
 
 // Riwayat notifikasi Midtrans untuk audit + idempotensi.

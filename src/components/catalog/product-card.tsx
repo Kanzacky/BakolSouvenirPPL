@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ImagePlaceholder } from "@/components/public/image-placeholder";
 import { OrderPaymentDialog } from "@/components/catalog/order-payment-dialog";
+import { AddToCartButton } from "@/components/catalog/add-to-cart-button";
 import { formatRupiah } from "@/features/catalog/service";
 import type { PublicProduct } from "@/features/catalog/public-types";
 
@@ -43,12 +44,13 @@ export function ProductCard({ product }: { product: PublicProduct }) {
           <span className="text-xs font-medium text-ink/55">/pcs</span>
         </p>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-2">
           <OrderPaymentDialog
             product={product}
             triggerLabel="Bayar sekarang"
             triggerClassName="flex w-full items-center justify-center gap-2 border border-forest/20 py-2.5 text-xs font-bold text-forest hover:border-forest hover:bg-forest hover:text-white"
           />
+          <AddToCartButton productId={product.id} />
         </div>
       </div>
     </article>

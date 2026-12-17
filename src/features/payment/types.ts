@@ -13,6 +13,7 @@ export type CreateOrderResult =
       ok: false;
       error: string;
       fieldErrors?: Record<string, string[]>;
+      requiresAuth?: boolean;
     };
 
 export type OrderStatusView = {
