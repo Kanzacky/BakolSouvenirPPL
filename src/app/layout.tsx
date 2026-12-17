@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { DM_Sans, DM_Serif_Display, Geist, Geist_Mono } from "next/font/google";
+import {
+  DM_Sans,
+  DM_Serif_Display,
+  Fraunces,
+  Geist,
+  Geist_Mono,
+} from "next/font/google";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -27,6 +33,11 @@ const dmSerifDisplay = DM_Serif_Display({
   style: ["normal", "italic"],
 });
 
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Bakul Souvenir",
   description:
@@ -37,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} ${dmSans.variable} ${dmSerifDisplay.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${dmSans.variable} ${dmSerifDisplay.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <TooltipProvider>{children}</TooltipProvider>

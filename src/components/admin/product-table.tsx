@@ -30,9 +30,15 @@ const statusLabel: Record<AdminProductStatus, string> = {
 };
 
 const statusClass: Record<AdminProductStatus, string> = {
-  DRAFT: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  ACTIVE: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  ARCHIVED: "bg-muted text-muted-foreground",
+  DRAFT: "bg-[#f7f3ec] text-[#092328] ring-1 ring-inset ring-[#d8d2c6]",
+  ACTIVE: "bg-[#e0ebe1] text-[#12544f]",
+  ARCHIVED: "bg-[#ece5dd] text-[#1a4241]",
+};
+
+const statusDotClass: Record<AdminProductStatus, string> = {
+  DRAFT: "bg-[#d8d2c6]",
+  ACTIVE: "bg-[#2a835f]",
+  ARCHIVED: "bg-[#1a4241]",
 };
 
 export function ProductTable({ products }: { products: AdminProductRow[] }) {
@@ -60,7 +66,20 @@ export function ProductTable({ products }: { products: AdminProductRow[] }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden border border-border bg-card shadow-[0_2px_6px_rgb(9_35_40/0.045)]">
+      <div className="border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-foreground">
+            Daftar produk
+          </h2>
+          <Badge variant="outline" className="text-muted-foreground">
+            {products.length} produk
+          </Badge>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Lihat dan kelola produk pada halaman ini.
+        </p>
+      </div>
       <div className="overflow-x-auto">
         <Table className="min-w-[760px]">
           <TableHeader>
@@ -103,6 +122,10 @@ export function ProductTable({ products }: { products: AdminProductRow[] }) {
                 </TableCell>
                 <TableCell>
                   <Badge className={statusClass[product.status]}>
+                    <span
+                      aria-hidden="true"
+                      className={`mr-1.5 inline-block size-1.5 ${statusDotClass[product.status]}`}
+                    />
                     {statusLabel[product.status]}
                   </Badge>
                 </TableCell>

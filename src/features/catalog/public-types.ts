@@ -4,14 +4,13 @@ export type PublicProductSort =
   | "price_asc"
   | "price_desc";
 
-export type PublicProductPriceRange = "all" | "lt25" | "25to75" | "gt75";
-
 export type PublicProductFilters = {
   q: string;
   textQuery: string;
   selections: Record<string, string[]>;
   sort: PublicProductSort;
-  priceRange: PublicProductPriceRange;
+  minPrice: number | null;
+  maxPrice: number | null;
   page: number;
   pageSize: number;
 };

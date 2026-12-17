@@ -40,7 +40,8 @@ async function CatalogContent({
   const list = await listPublicProducts(filters);
   const hasFilters =
     Boolean(filters.q) ||
-    filters.priceRange !== "all" ||
+    filters.minPrice !== null ||
+    filters.maxPrice !== null ||
     Object.keys(filters.selections).length > 0;
 
   return (

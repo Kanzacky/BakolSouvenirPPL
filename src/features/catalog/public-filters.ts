@@ -1,7 +1,6 @@
 import type {
   PublicFilterGroup,
   PublicProductFilters,
-  PublicProductPriceRange,
   PublicProductSort,
 } from "./public-types";
 
@@ -12,14 +11,23 @@ const sorts = new Set<PublicProductSort>([
   "price_desc",
 ]);
 
-const priceRanges = new Set<PublicProductPriceRange>([
-  "all",
-  "lt25",
-  "25to75",
-  "gt75",
-]);
-
 const PAGE_SIZE = 12;
+
+function parsePriceValue(value: string | string[] | undefined) {
+  const raw = firstValue(value)?.trim();
+
+  if (!raw) {
+    return null;
+  }
+
+  const parsed = Number(raw);
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return null;
+  }
+
+  return Math.floor(parsed);
+}
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -101,8 +109,13 @@ export function parsePublicProductFilters(
   const textQuery = textParts.join(" ").trim().slice(0, 100);
 
   const rawSort = firstValue(params.sort);
-  const rawPriceRange = firstValue(params.priceRange);
   const rawPage = Number(firstValue(params.page) ?? "1");
+  let minPrice = parsePriceValue(params.minPrice);
+  let maxPrice = parsePriceValue(params.maxPrice);
+
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+    [minPrice, maxPrice] = [maxPrice, minPrice];
+  }
 
   return {
     q: rawQ.slice(0, 300),
@@ -112,10 +125,8 @@ export function parsePublicProductFilters(
       rawSort && sorts.has(rawSort as PublicProductSort)
         ? (rawSort as PublicProductSort)
         : "newest",
-    priceRange:
-      rawPriceRange && priceRanges.has(rawPriceRange as PublicProductPriceRange)
-        ? (rawPriceRange as PublicProductPriceRange)
-        : "all",
+    minPrice,
+    maxPrice,
     page:
       Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1,
     pageSize: PAGE_SIZE,
@@ -126,7 +137,8 @@ type CatalogHrefOverrides = {
   page?: number;
   sort?: PublicProductSort;
   q?: string;
-  priceRange?: PublicProductPriceRange;
+  minPrice?: number | null;
+  maxPrice?: number | null;
   selections?: Record<string, string[]>;
 };
 
@@ -145,8 +157,12 @@ export function buildCatalogHref(
     searchParams.set("sort", merged.sort);
   }
 
-  if (merged.priceRange && merged.priceRange !== "all") {
-    searchParams.set("priceRange", merged.priceRange);
+  if (merged.minPrice !== null) {
+    searchParams.set("minPrice", String(merged.minPrice));
+  }
+
+  if (merged.maxPrice !== null) {
+    searchParams.set("maxPrice", String(merged.maxPrice));
   }
 
   for (const [key, values] of Object.entries(merged.selections)) {

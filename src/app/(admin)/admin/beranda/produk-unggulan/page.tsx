@@ -72,6 +72,7 @@ export default async function FeaturedProductsPage({
   return (
     <>
       <PageHeader
+        eyebrow="Situs / Beranda"
         title="Produk Unggulan"
         description="Pilih produk yang ditampilkan di bagian produk unggulan beranda."
         actions={

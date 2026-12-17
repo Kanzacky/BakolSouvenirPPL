@@ -71,10 +71,11 @@ export default async function ProductsPage({
   return (
     <>
       <PageHeader
+        eyebrow="Katalog"
         title="Produk"
         description="Kelola katalog, harga, status, dan filter produk."
         actions={
-          <Button asChild>
+          <Button asChild className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">
             <Link href="/admin/produk/new">
               <Plus aria-hidden="true" />
               Tambah produk

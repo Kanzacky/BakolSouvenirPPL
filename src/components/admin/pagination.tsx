@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
@@ -84,6 +84,12 @@ export function AdminPagination({
             <ChevronLeft aria-hidden="true" />
           </Link>
         </Button>
+        <span
+          aria-current="page"
+          className="grid size-8 place-items-center border border-border bg-card text-sm font-semibold text-foreground"
+        >
+          {page}
+        </span>
         <Button variant="outline" size="icon-sm" asChild>
           <Link
             href={buildHref(basePath, params, Math.min(totalPages, page + 1))}
@@ -112,3 +118,5 @@ export function AdminPagination({
     </div>
   );
 }
+
+

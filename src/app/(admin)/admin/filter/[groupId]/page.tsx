@@ -56,6 +56,7 @@ export default async function FilterDetailPage({
   return (
     <>
       <PageHeader
+        eyebrow="Katalog"
         title={group.label}
         description={`Kelola opsi untuk group filter ${group.key}.`}
         actions={

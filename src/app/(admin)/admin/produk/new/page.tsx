@@ -23,6 +23,7 @@ export default async function NewProductPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Katalog"
         title="Tambah produk"
         description="Isi informasi produk dan pilih filter yang sesuai."
         actions={
