@@ -59,6 +59,7 @@ export default async function HomepageDocumentsPage({
   return (
     <>
       <PageHeader
+        eyebrow="Situs / Beranda"
         title="Dokumentasi Beranda"
         description="Kelola dokumentasi dan portofolio yang tampil di beranda."
         actions={

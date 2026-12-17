@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LockKeyhole, Store } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 
 import { LoginForm } from "@/components/auth/login-form";
 import {
@@ -16,27 +16,34 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center bg-muted/40 px-4 py-10">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="space-y-2 text-center">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Store className="size-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            Bakul Souvenir
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Panel admin katalog produk
-          </p>
+    <main className="flex min-h-svh flex-col items-center justify-center bg-background px-5 py-10 text-foreground">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex items-center justify-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center border border-[#8bbb92]/35 bg-foreground text-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/bakul-souvenir-bs-logo.png"
+              alt=""
+              className="size-9 object-contain"
+            />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-serif text-lg leading-tight font-medium text-foreground">
+              Bakul Souvenir
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              Panel Admin
+            </span>
+          </span>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <LockKeyhole className="size-4" aria-hidden="true" />
+        <Card className="border-border bg-card shadow-[0_2px_6px_rgb(9_35_40/0.045)]">
+          <CardHeader className="space-y-2">
+            <CardTitle className="flex items-center gap-2 font-serif text-2xl font-medium tracking-tight">
+              <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
               Masuk ke akun admin
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-sm leading-6">
               Gunakan email dan password yang diberikan administrator.
             </CardDescription>
           </CardHeader>
@@ -45,7 +52,7 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground">
+        <p className="mt-4 text-center text-sm text-muted-foreground">
           Halaman ini khusus pengelola toko. Tidak ada pendaftaran publik.
         </p>
       </div>

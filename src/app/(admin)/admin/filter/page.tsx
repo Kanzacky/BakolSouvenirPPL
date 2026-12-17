@@ -59,6 +59,7 @@ export default async function FilterPage({
   return (
     <>
       <PageHeader
+        eyebrow="Katalog"
         title="Filter"
         description="Atur group dan opsi filter yang bisa dipilih pada produk."
         actions={<FilterGroupDialog />}

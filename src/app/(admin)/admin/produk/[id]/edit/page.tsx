@@ -41,6 +41,7 @@ export default async function EditProductPage({
   return (
     <>
       <PageHeader
+        eyebrow="Katalog"
         title="Edit produk"
         description={product.name}
         actions={

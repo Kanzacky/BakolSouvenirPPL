@@ -23,6 +23,7 @@ export default async function PesananAdminPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Transaksi"
         title="Pesanan"
         description="Pesanan yang masuk dari katalog + pembayaran Midtrans."
       />

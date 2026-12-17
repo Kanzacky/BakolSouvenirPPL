@@ -31,6 +31,7 @@ export default async function PesananDetailAdminPage({
   return (
     <>
       <PageHeader
+        eyebrow="Transaksi"
         title={`Pesanan ${order.orderNumber}`}
         description={
           ORDER_STATUS_LABEL[order.status] ?? order.status

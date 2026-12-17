@@ -65,6 +65,7 @@ export default async function AdminBerandaPage({
   return (
     <>
       <PageHeader
+        eyebrow="Situs"
         title="Beranda"
         description="Kelola konten beranda situs publik: kontak, lokasi, tentang kami, produk unggulan, dan dokumentasi."
       />

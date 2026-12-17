@@ -13,17 +13,22 @@ export function FlashMessage({
     return null;
   }
 
+  const success = variant === "success";
+
   return (
-    <Alert variant={variant === "destructive" ? "destructive" : "default"}>
-      {variant === "success" ? (
-        <CircleCheck aria-hidden="true" />
-      ) : (
-        <CircleAlert aria-hidden="true" />
-      )}
-      <AlertTitle>
-        {variant === "success" ? "Berhasil" : "Tidak dapat diproses"}
-      </AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
+    <Alert
+      variant={success ? "default" : "destructive"}
+      className={
+        success
+          ? "border-[#8bbb92] bg-[#e0ebe1] text-[#12544f] [&>svg]:text-[#2a835f]"
+          : undefined
+      }
+    >
+      {success ? <CircleCheck aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
+      <AlertTitle>{success ? "Berhasil" : "Tidak dapat diproses"}</AlertTitle>
+      <AlertDescription className={success ? "text-[#1a4241]" : undefined}>
+        {message}
+      </AlertDescription>
     </Alert>
   );
 }
