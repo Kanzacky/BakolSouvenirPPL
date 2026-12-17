@@ -1,0 +1,219 @@
+@startuml BakulSouvenirClassDiagram
+
+title Class Diagram — Bakul Souvenir
+
+hide circle
+hide empty members
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam dpi 120
+skinparam class {
+  BackgroundColor White
+  BorderColor #1F9E8F
+  BorderThickness 1.5
+  HeaderBackgroundColor White
+  FontColor #1F2937
+  StereotypeFontColor #374151
+}
+skinparam ArrowColor #8C8C8C
+skinparam ClassBorderColor #1F9E8F
+skinparam ClassBackgroundColor White
+skinparam ClassHeaderBackgroundColor White
+skinparam ClassFontColor #1F2937
+skinparam ClassFontStyle plain
+skinparam StereotypeFontColor #374151
+skinparam StereotypeFontStyle plain
+
+class Product <<Entity>> {
+  - id : String
+  - name : String
+  - slug : String
+  - description : String
+  - price : Int
+  - status : ProductStatus
+  - createdAt : DateTime
+  - updatedAt : DateTime
+  --
+  + create() : Product
+  + update() : Product
+  + archive() : void
+}
+
+class ProductImage <<Entity>> {
+  - id : String
+  - productId : String
+  - url : String
+  - alt : String?
+  - isPrimary : Boolean
+  - sortOrder : Int
+  --
+  + create() : ProductImage
+  + delete() : void
+}
+
+class FilterGroup <<Entity>> {
+  - id : String
+  - key : String
+  - label : String
+  - type : FilterType
+  - isSystem : Boolean
+  - isActive : Boolean
+  - sortOrder : Int
+  --
+  + create() : FilterGroup
+  + update() : FilterGroup
+  + delete() : void
+}
+
+class FilterOption <<Entity>> {
+  - id : String
+  - groupId : String
+  - label : String
+  - slug : String
+  - isActive : Boolean
+  - sortOrder : Int
+  --
+  + create() : FilterOption
+  + update() : FilterOption
+  + delete() : void
+}
+
+class ProductFilterValue <<Entity>> {
+  - productId : String
+  - optionId : String
+  - createdAt : DateTime
+  --
+  + assign() : ProductFilterValue
+  + remove() : void
+}
+
+class User <<Entity>> {
+  - id : String
+  - email : String
+  - name : String
+  - passwordHash : String
+  - isActive : Boolean
+  - lastLoginAt : DateTime?
+  --
+  + login() : Session
+  + logout() : void
+}
+
+class Session <<Entity>> {
+  - id : String
+  - tokenHash : String
+  - userId : String
+  - expiresAt : DateTime
+  - lastUsedAt : DateTime
+  --
+  + create() : Session
+  + revoke() : void
+  + isExpired() : Boolean
+}
+
+class Order <<Entity>> {
+  - id : String
+  - orderNumber : String
+  - accessToken : String
+  - productId : String?
+  - status : OrderStatus
+  - unitPrice : Int
+  - quantity : Int
+  - grossAmount : Int
+  - customerName : String
+  - customerEmail : String
+  - customerPhone : String
+  --
+  + create() : Order
+  + markPaid() : void
+  + cancel() : void
+}
+
+class PaymentEvent <<Entity>> {
+  - id : String
+  - orderId : String?
+  - orderNumber : String
+  - eventKey : String
+  - transactionStatus : String
+  - signatureVerified : Boolean
+  - rawPayload : Json
+  --
+  + record() : PaymentEvent
+  + verifySignature() : Boolean
+}
+
+class SiteSetting <<Configuration>> {
+  - id : String
+  - whatsappNumber : String
+  - instagramUsername : String
+  - email : String?
+  - address : String
+  - openingHours : String
+  - mapUrl : String
+  --
+  + update() : SiteSetting
+}
+
+class HomepageFeaturedProduct <<Entity>> {
+  - id : String
+  - productId : String
+  - sortOrder : Int
+  - isActive : Boolean
+  --
+  + feature() : HomepageFeaturedProduct
+  + unfeature() : void
+}
+
+class HomepageDocument <<Entity>> {
+  - id : String
+  - title : String
+  - tag : String
+  - quote : String
+  - imageUrl : String
+  - sortOrder : Int
+  - isActive : Boolean
+  --
+  + create() : HomepageDocument
+  + update() : HomepageDocument
+  + delete() : void
+}
+
+enum ProductStatus <<Enumeration>> {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum FilterType <<Enumeration>> {
+  MULTI_SELECT
+  SINGLE_SELECT
+}
+
+enum OrderStatus <<Enumeration>> {
+  PENDING
+  PAID
+  CHALLENGE
+  CANCELLED
+  EXPIRED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  CHARGEBACK
+}
+
+Product "1" *-right- "0..*" ProductImage
+FilterGroup "1" *-down- "0..*" FilterOption
+Product "1" *-down- "0..*" ProductFilterValue
+FilterOption "1" *-left- "0..*" ProductFilterValue
+User "1" *-right- "0..*" Session
+Product "0..1" -right- "0..*" Order
+Order "1" *-down- "0..*" PaymentEvent
+Product "1" *-left- "0..1" HomepageFeaturedProduct
+
+Product ..> ProductStatus : status
+FilterGroup ..> FilterType : type
+Order ..> OrderStatus : status
+@enduml

@@ -13,18 +13,35 @@ export async function findActiveProductForOrder(productId: string) {
   });
 }
 
-export async function createPendingOrder(input: {
+export type PendingOrderItem = {
   productId: string;
   productName: string;
   productSlug: string;
   amounts: OrderAmounts;
   customText: string;
+};
+
+export async function createPendingOrder(input: {
+  items: PendingOrderItem[];
   customerName: string;
   customerEmail: string;
   customerPhone: string;
 }) {
   const orderNumber = generateOrderNumber();
   const accessToken = generateOrderAccessToken();
+  const first = input.items[0];
+  const grossAmount = input.items.reduce(
+    (sum, item) => sum + item.amounts.grossAmount,
+    0,
+  );
+  const subtotal = input.items.reduce(
+    (sum, item) => sum + item.amounts.subtotal,
+    0,
+  );
+  const discountAmount = input.items.reduce(
+    (sum, item) => sum + item.amounts.discountAmount,
+    0,
+  );
 
   return prisma.order.create({
     data: {
@@ -32,18 +49,32 @@ export async function createPendingOrder(input: {
       accessToken,
       status: "PENDING",
       currency: "IDR",
-      productId: input.productId,
-      productName: input.productName,
-      productSlug: input.productSlug,
-      unitPrice: input.amounts.unitPrice,
-      quantity: input.amounts.quantity,
-      subtotal: input.amounts.subtotal,
-      discountAmount: input.amounts.discountAmount,
-      grossAmount: input.amounts.grossAmount,
-      customText: input.customText || null,
+      // Kolom lama menyimpan snapshot produk pertama; rincian lengkap di items.
+      productId: first.productId,
+      productName: first.productName,
+      productSlug: first.productSlug,
+      unitPrice: first.amounts.unitPrice,
+      quantity: first.amounts.quantity,
+      subtotal,
+      discountAmount,
+      grossAmount,
+      customText: first.customText || null,
       customerName: input.customerName,
       customerEmail: input.customerEmail,
       customerPhone: input.customerPhone,
+      items: {
+        create: input.items.map((item) => ({
+          productId: item.productId,
+          productName: item.productName,
+          productSlug: item.productSlug,
+          unitPrice: item.amounts.unitPrice,
+          quantity: item.amounts.quantity,
+          subtotal: item.amounts.subtotal,
+          discountAmount: item.amounts.discountAmount,
+          grossAmount: item.amounts.grossAmount,
+          customText: item.customText || null,
+        })),
+      },
     },
   });
 }

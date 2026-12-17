@@ -10,7 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-function SubmitButton() {
+function SubmitButton({
+  pendingLabel,
+  submitLabel,
+}: {
+  pendingLabel: string;
+  submitLabel: string;
+}) {
   const { pending } = useFormStatus();
 
   return (
@@ -20,18 +26,32 @@ function SubmitButton() {
       ) : (
         <LogIn aria-hidden="true" />
       )}
-      {pending ? "Memeriksa..." : "Masuk"}
+      {pending ? pendingLabel : submitLabel}
     </Button>
   );
 }
 
 const initialState: LoginState = {};
 
-export function LoginForm() {
-  const [state, formAction] = useActionState(login, initialState);
+export function LoginForm({
+  action = login,
+  next,
+  pendingLabel = "Memeriksa...",
+  submitLabel = "Masuk",
+  emailPlaceholder = "admin@bakulsouvenir.local",
+}: {
+  action?: (state: LoginState, formData: FormData) => Promise<LoginState>;
+  next?: string;
+  pendingLabel?: string;
+  submitLabel?: string;
+  emailPlaceholder?: string;
+}) {
+  const [state, formAction] = useActionState(action, initialState);
 
   return (
     <form action={formAction} className="space-y-4">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+
       {state.error ? (
         <Alert variant="destructive">
           <AlertTitle>Gagal masuk</AlertTitle>
@@ -46,7 +66,7 @@ export function LoginForm() {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="admin@bakulsouvenir.local"
+          placeholder={emailPlaceholder}
           required
           aria-invalid={Boolean(state.fieldErrors?.email)}
         />
@@ -74,7 +94,7 @@ export function LoginForm() {
         ))}
       </div>
 
-      <SubmitButton />
+      <SubmitButton pendingLabel={pendingLabel} submitLabel={submitLabel} />
     </form>
   );
 }

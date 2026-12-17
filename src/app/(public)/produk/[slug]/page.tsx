@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, CreditCard } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -222,6 +222,10 @@ function ProductDetail({ product }: { product: PublicProduct }) {
               triggerLabel="Pesan & bayar produk"
               triggerClassName="button-primary"
             />
+            <Link href="/keranjang" className="button-secondary">
+              <CreditCard className="size-4" aria-hidden="true" />
+              Keranjang
+            </Link>
             <Link href="/produk" className="button-secondary">
               <ArrowLeft className="size-4" aria-hidden="true" />
               Kembali ke Katalog

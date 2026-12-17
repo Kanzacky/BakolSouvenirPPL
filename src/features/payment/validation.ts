@@ -22,17 +22,6 @@ export const orderSchema = z.object({
     .max(1000, "Detail custom maksimal 1000 karakter.")
     .optional()
     .default(""),
-  customerName: z
-    .string()
-    .trim()
-    .min(1, "Nama pembeli wajib diisi.")
-    .max(150, "Nama pembeli maksimal 150 karakter."),
-  customerEmail: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Email tidak valid.")
-    .max(191, "Email terlalu panjang."),
   customerPhone: phoneSchema,
 });
 
@@ -43,8 +32,6 @@ export function readOrderFormData(formData: FormData) {
     productId: formData.get("productId"),
     quantity: formData.get("quantity"),
     customText: formData.get("customText") ?? "",
-    customerName: formData.get("customerName"),
-    customerEmail: formData.get("customerEmail"),
     customerPhone: formData.get("customerPhone"),
   };
 }
