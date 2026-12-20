@@ -66,6 +66,7 @@ export async function listAdminProducts(
       name: true,
       slug: true,
       price: true,
+      stock: true,
       status: true,
       updatedAt: true,
       images: {
@@ -93,6 +94,7 @@ export async function listAdminProducts(
     name: product.name,
     slug: product.slug,
     price: product.price,
+    stock: product.stock,
     status: product.status,
     updatedAt: product.updatedAt,
     tags: product.filterValues
@@ -150,6 +152,7 @@ export async function getProductFormValues(
       slug: true,
       description: true,
       price: true,
+      stock: true,
       status: true,
       images: {
         orderBy: [{ sortOrder: "asc" }],
@@ -177,6 +180,7 @@ export async function getProductFormValues(
     slug: product.slug,
     description: product.description,
     price: product.price,
+    stock: product.stock,
     status: product.status,
     optionIds: product.filterValues.map((value) => value.optionId),
     images: product.images.map((image) => ({

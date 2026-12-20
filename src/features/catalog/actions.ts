@@ -76,6 +76,7 @@ export async function createProduct(
         slug: parsed.data.slug,
         description: parsed.data.description,
         price: parsed.data.price,
+        stock: parsed.data.stock,
         status: parsed.data.status,
         filterValues: {
           create: optionSelection.optionIds.map((optionId) => ({ optionId })),
@@ -156,6 +157,7 @@ export async function updateProduct(
           slug: parsed.data.slug,
           description: parsed.data.description,
           price: parsed.data.price,
+          stock: parsed.data.stock,
           status: parsed.data.status,
           filterValues: {
             create: optionSelection.optionIds.map((optionId) => ({ optionId })),

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/", label: "Beranda" },
   { href: "/produk", label: "Katalog" },
+  { href: "/pesanan", label: "Riwayat Pesanan" },
   { href: "/#tentang", label: "Tentang Kami" },
   { href: "/#kontak", label: "Kontak" },
 ];

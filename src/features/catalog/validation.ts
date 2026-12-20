@@ -54,6 +54,15 @@ const priceSchema = z.preprocess(
     .max(1_000_000_000, "Harga terlalu besar."),
 );
 
+const stockSchema = z.preprocess(
+  (value) => (value === "" || value == null ? Number.NaN : Number(value)),
+  z
+    .number()
+    .int("Stok harus bilangan bulat.")
+    .min(0, "Stok tidak boleh negatif.")
+    .max(1_000_000, "Stok terlalu besar."),
+);
+
 export const productSchema = z.object({
   name: z
     .string()
@@ -67,6 +76,7 @@ export const productSchema = z.object({
     .min(5, "Deskripsi minimal 5 karakter.")
     .max(5000, "Deskripsi maksimal 5000 karakter."),
   price: priceSchema,
+  stock: stockSchema,
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]),
   optionIds: z.array(z.string().min(1)).default([]),
 });
@@ -115,6 +125,7 @@ export function readProductFormData(formData: FormData) {
     slug: formData.get("slug"),
     description: formData.get("description"),
     price: formData.get("price"),
+    stock: formData.get("stock"),
     status: formData.get("status"),
     optionIds: formData.getAll("optionIds").map(String),
   };

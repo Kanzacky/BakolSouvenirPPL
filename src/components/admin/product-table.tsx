@@ -86,6 +86,7 @@ export function ProductTable({ products }: { products: AdminProductRow[] }) {
             <TableRow>
               <TableHead>Produk</TableHead>
               <TableHead className="w-36">Harga</TableHead>
+              <TableHead className="w-24">Stok</TableHead>
               <TableHead className="w-28">Status</TableHead>
               <TableHead>Tag</TableHead>
               <TableHead className="w-40">Diperbarui</TableHead>
@@ -119,6 +120,11 @@ export function ProductTable({ products }: { products: AdminProductRow[] }) {
                 </TableCell>
                 <TableCell className="font-mono text-sm">
                   {formatRupiah(product.price)}
+                </TableCell>
+                <TableCell className="text-sm">
+                  <span className={product.stock > 0 ? "text-foreground" : "font-medium text-destructive"}>
+                    {product.stock}
+                  </span>
                 </TableCell>
                 <TableCell>
                   <Badge className={statusClass[product.status]}>

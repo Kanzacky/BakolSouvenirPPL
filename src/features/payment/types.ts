@@ -19,6 +19,7 @@ export type CreateOrderResult =
 export type OrderStatusView = {
   orderNumber: string;
   status: OrderStatus;
+  productId: string | null;
   productName: string;
   productSlug: string | null;
   unitPrice: number;
@@ -34,6 +35,11 @@ export type OrderStatusView = {
   midtransPaymentType: string | null;
   paidAt: Date | null;
   createdAt: Date;
+  items: {
+    productId: string | null;
+    productName: string;
+    quantity: number;
+  }[];
 };
 
 export type AdminOrderRow = {

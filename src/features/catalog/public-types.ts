@@ -43,6 +43,7 @@ export type PublicProduct = {
   slug: string;
   description: string;
   price: number;
+  stock: number;
   primaryImageUrl: string | null;
   images: {
     url: string;

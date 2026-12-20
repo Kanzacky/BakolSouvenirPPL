@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight, CreditCard } from "lucide-react";
+import { ArrowLeft, ChevronRight, ShoppingBag } from "lucide-react";
 
+import { AddToCartButton } from "@/components/catalog/add-to-cart-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/breadcrumb";
 import { ImagePlaceholder } from "@/components/public/image-placeholder";
 import { ContactLocationSection } from "@/components/public/contact-location";
-import { OrderPaymentDialog } from "@/components/catalog/order-payment-dialog";
 import { getPublicProductBySlug } from "@/features/catalog/public-repository";
 import type { PublicProduct } from "@/features/catalog/public-types";
 import { formatRupiah } from "@/features/catalog/service";
@@ -81,7 +81,7 @@ function ProductDetail({ product }: { product: PublicProduct }) {
       "@type": "Offer",
       price: product.price,
       priceCurrency: "IDR",
-      availability: "https://schema.org/InStock",
+      availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: productUrl,
     },
   };
@@ -192,6 +192,18 @@ function ProductDetail({ product }: { product: PublicProduct }) {
                 </tr>
                 <tr className="border-b border-mustard/30">
                   <th className="w-40 px-4 py-3 text-left font-medium text-ink">
+                    Stok
+                  </th>
+                  <td className="px-4 py-3 text-ink/70">
+                    {product.stock > 0 ? (
+                      <span className="font-medium text-forest">Tersedia ({product.stock} pcs)</span>
+                    ) : (
+                      <span className="font-medium text-red-600">Stok habis</span>
+                    )}
+                  </td>
+                </tr>
+                <tr className="border-b border-mustard/30">
+                  <th className="w-40 px-4 py-3 text-left font-medium text-ink">
                     Personalisasi
                   </th>
                   <td className="px-4 py-3 text-ink/70">
@@ -217,14 +229,19 @@ function ProductDetail({ product }: { product: PublicProduct }) {
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <OrderPaymentDialog
-              product={product}
-              triggerLabel="Pesan & bayar produk"
-              triggerClassName="button-primary"
-            />
-            <Link href="/keranjang" className="button-secondary">
-              <CreditCard className="size-4" aria-hidden="true" />
-              Keranjang
+            {product.stock > 0 ? (
+              <Link href={`/checkout?productId=${encodeURIComponent(product.id)}&qty=1`} className="button-primary">
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                Pesan & bayar produk
+              </Link>
+            ) : (
+              <span className="button-primary cursor-not-allowed opacity-50" aria-disabled="true">
+                Stok habis
+              </span>
+            )}
+            <AddToCartButton productId={product.id} stock={product.stock} />
+            <Link href={`/chat?product=${encodeURIComponent(product.id)}`} className="button-secondary">
+              Tanya via chat
             </Link>
             <Link href="/produk" className="button-secondary">
               <ArrowLeft className="size-4" aria-hidden="true" />

@@ -140,7 +140,7 @@ export async function processMidtransNotification(
   const paymentType = stringify(notification.payment_type) || null;
 
   const order = orderNumber
-    ? await prisma.order.findUnique({ where: { orderNumber } })
+    ? await prisma.order.findUnique({ where: { orderNumber }, include: { items: { select: { productId: true, quantity: true } } } })
     : null;
 
   const eventKey = sha256(rawBody);
@@ -224,7 +224,28 @@ export async function processMidtransNotification(
     }
   }
 
-  await prisma.order.update({ where: { id: order.id }, data });
+  const releaseStatuses: OrderStatus[] = ["CANCELLED", "EXPIRED", "FAILED"];
+  const next = data.status as OrderStatus | undefined;
+  const shouldRestoreStock =
+    next &&
+    releaseStatuses.includes(next) &&
+    (order.status === "PENDING" || order.status === "CHALLENGE");
+
+  if (shouldRestoreStock) {
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({ where: { id: order.id }, data });
+      for (const item of order.items) {
+        if (item.productId) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          }).catch(() => undefined);
+        }
+      }
+    });
+  } else {
+    await prisma.order.update({ where: { id: order.id }, data });
+  }
 
   return {
     ok: true,

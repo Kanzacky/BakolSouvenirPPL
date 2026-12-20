@@ -17,6 +17,7 @@ const featuredProductSelect = {
   slug: true,
   description: true,
   price: true,
+  stock: true,
   images: {
     orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
     select: {
@@ -94,6 +95,7 @@ function mapPublicProduct(product: FeaturedProductPayload): PublicProduct {
     slug: product.slug,
     description: product.description,
     price: product.price,
+    stock: product.stock,
     primaryImageUrl: product.images[0]?.url ?? null,
     images: product.images.map((image) => ({
       url: image.url,

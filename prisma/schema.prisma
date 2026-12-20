@@ -36,6 +36,7 @@ model Product {
   slug        String        @unique @db.VarChar(180)
   description String        @db.Text
   price       Int
+  stock       Int           @default(9999)
   status      ProductStatus @default(DRAFT)
 
   createdAt DateTime @default(now())
@@ -47,6 +48,7 @@ model Product {
   orders           Order[]
   orderItems       OrderItem[]
   cartItems        CartItem[]
+  chatConversations ChatConversation[]
 
   @@index([status])
   @@index([createdAt])
@@ -141,6 +143,9 @@ model User {
 
   sessions Session[]
   cartItems CartItem[]
+  chatConversations ChatConversation[] @relation("CustomerConversations")
+  adminConversations ChatConversation[] @relation("AdminConversations")
+  chatMessages ChatMessage[]
 
   @@map("users")
 }
@@ -201,6 +206,15 @@ model Order {
   customerName  String @db.VarChar(150)
   customerEmail String @db.VarChar(191)
   customerPhone String @db.VarChar(30)
+
+  recipientName String? @db.VarChar(150)
+  addressLine   String? @db.VarChar(255)
+  addressLine2  String? @db.VarChar(255)
+  city          String? @db.VarChar(100)
+  province      String? @db.VarChar(100)
+  postalCode    String? @db.VarChar(20)
+  country       String? @db.VarChar(100)
+  shippingNote  String? @db.Text
 
   snapToken String? @db.VarChar(255)
   redirectUrl String? @db.VarChar(500)
@@ -326,3 +340,53 @@ model HomepageDocument {
   @@index([isActive, sortOrder])
   @@map("homepage_documents")
 }
+
+enum ChatConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum ChatSenderRole {
+  CUSTOMER
+  ADMIN
+}
+
+model ChatConversation {
+  id             String                 @id @default(cuid())
+  customerUserId String
+  adminUserId    String?
+  productId      String?
+  status         ChatConversationStatus @default(OPEN)
+  lastMessageAt  DateTime               @default(now())
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  customer User     @relation("CustomerConversations", fields: [customerUserId], references: [id], onDelete: Cascade)
+  admin    User?    @relation("AdminConversations", fields: [adminUserId], references: [id], onDelete: SetNull)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@index([customerUserId, status])
+  @@index([lastMessageAt])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  senderId       String
+  senderRole     ChatSenderRole
+  body           String         @db.Text
+  attachmentUrl  String?        @db.VarChar(255)
+  attachmentName String?        @db.VarChar(255)
+  readAt         DateTime?
+  createdAt      DateTime       @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("chat_messages")
+}
+

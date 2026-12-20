@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Home,
   LogOut,
+  MessageCircle,
   Package,
   Receipt,
   SlidersHorizontal,
@@ -62,7 +63,10 @@ const navigation = [
   },
   {
     group: "Transaksi",
-    items: [{ href: "/admin/pesanan", label: "Pesanan", icon: Receipt }],
+    items: [
+      { href: "/admin/pesanan", label: "Pesanan", icon: Receipt },
+      { href: "/admin/chat", label: "Chat", icon: MessageCircle },
+    ],
   },
 ];
 
@@ -83,6 +87,8 @@ function getCurrent(pathname: string) {
   if (/^\/admin\/pesanan\/.+/.test(pathname))
     return { section: "Pesanan", sub: "Detail pesanan" };
   if (pathname.startsWith("/admin/pesanan")) return { section: "Pesanan" };
+  if (/^\/admin\/chat\/.+/.test(pathname)) return { section: "Chat", sub: "Percakapan" };
+  if (pathname.startsWith("/admin/chat")) return { section: "Chat" };
   return { section: "Admin" };
 }
 

@@ -27,6 +27,7 @@ export type AdminProductRow = {
   name: string;
   slug: string;
   price: number;
+  stock: number;
   status: AdminProductStatus;
   updatedAt: Date;
   tags: ProductTag[];
@@ -62,6 +63,7 @@ export type ProductFormValues = {
   slug: string;
   description: string;
   price: number;
+  stock: number;
   status: AdminProductStatus;
   optionIds: string[];
   images: {

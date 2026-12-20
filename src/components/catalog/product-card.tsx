@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { ShoppingBag } from "lucide-react";
 
 import { ImagePlaceholder } from "@/components/public/image-placeholder";
-import { OrderPaymentDialog } from "@/components/catalog/order-payment-dialog";
 import { AddToCartButton } from "@/components/catalog/add-to-cart-button";
 import { formatRupiah } from "@/features/catalog/service";
 import type { PublicProduct } from "@/features/catalog/public-types";
@@ -45,12 +45,20 @@ export function ProductCard({ product }: { product: PublicProduct }) {
         </p>
 
         <div className="mt-4 space-y-2">
-          <OrderPaymentDialog
-            product={product}
-            triggerLabel="Bayar sekarang"
-            triggerClassName="flex w-full items-center justify-center gap-2 border border-forest/20 py-2.5 text-xs font-bold text-forest hover:border-forest hover:bg-forest hover:text-white"
-          />
-          <AddToCartButton productId={product.id} />
+          {product.stock > 0 ? (
+            <Link
+              href={`/checkout?productId=${encodeURIComponent(product.id)}&qty=1`}
+              className="flex w-full items-center justify-center gap-2 border border-forest/20 py-2.5 text-xs font-bold text-forest hover:border-forest hover:bg-forest hover:text-white"
+            >
+              <ShoppingBag className="size-4" aria-hidden="true" />
+              Beli sekarang
+            </Link>
+          ) : (
+            <span className="flex w-full items-center justify-center gap-2 border border-forest/10 py-2.5 text-xs font-bold text-ink/40">
+              Stok habis
+            </span>
+          )}
+          <AddToCartButton productId={product.id} stock={product.stock} />
         </div>
       </div>
     </article>

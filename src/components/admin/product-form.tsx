@@ -247,7 +247,7 @@ export function ProductForm({
             Harga disimpan sebagai bilangan bulat Rupiah.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+        <CardContent className="grid gap-4 md:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="price">Harga (Rp)</Label>
             <Input
@@ -263,6 +263,24 @@ export function ProductForm({
               aria-invalid={Boolean(state.fieldErrors?.price)}
             />
             <FieldError messages={state.fieldErrors?.price} />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="stock">Stok</Label>
+            <Input
+              id="stock"
+              name="stock"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              defaultValue={product?.stock ?? 0}
+              placeholder="100"
+              required
+              aria-invalid={Boolean(state.fieldErrors?.stock)}
+            />
+            <p className="text-xs text-muted-foreground">Jumlah stok tersedia (pcs).</p>
+            <FieldError messages={state.fieldErrors?.stock} />
           </div>
 
           <div className="space-y-2">

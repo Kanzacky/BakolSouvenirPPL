@@ -28,7 +28,7 @@ export default async function CartPage() {
             <Link href="/produk" className="button-primary mt-5">Lihat katalog</Link>
           </div>
         ) : (
-          <CartItems items={items} />
+          <CartItems key={items.map((i) => `${i.id}:${i.quantity}`).join("|")} items={items} />
         )}
       </div>
     </section>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { ORDER_STATUS_LABEL } from "@/features/payment/types";
@@ -116,6 +116,27 @@ export default async function PesananPage({
             <Row label="Dibuat" value={formatDateTime(order.createdAt)} />
             {order.paidAt ? <Row label="Dibayar" value={formatDateTime(order.paidAt)} /> : null}
           </dl>
+        </div>
+
+        <div className="border border-mustard/40 bg-white p-5">
+          <h2 className="font-heading text-lg font-semibold text-ink">Butuh bantuan untuk pesanan ini?</h2>
+          <p className="mt-1 text-sm text-ink/60">Chat admin sesuai produk yang Anda pesan.</p>
+          <div className="mt-4 space-y-3">
+            {(order.items.length > 0 ? order.items : [{ productId: order.productId, productName: order.productName, quantity: order.quantity }]).map((item, idx) => (
+              <div key={`${item.productId ?? "p"}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-mustard/20 pt-3 first:border-t-0 first:pt-0">
+                <div>
+                  <p className="font-medium text-ink">{item.productName}</p>
+                  <p className="text-xs text-ink/55">{item.quantity} pcs</p>
+                </div>
+                {item.productId ? (
+                  <Link href={`/chat?product=${encodeURIComponent(item.productId)}`} className="inline-flex items-center gap-2 border border-forest/20 px-3 py-2 text-xs font-semibold text-forest hover:border-forest hover:bg-forest hover:text-white">
+                    <MessageCircle className="size-4" aria-hidden="true" />
+                    Chat produk ini
+                  </Link>
+                ) : null}
+              </div>
+            ))}
+          </div>
         </div>
 
         <Link href="/produk" className="button-secondary inline-flex items-center gap-2">
