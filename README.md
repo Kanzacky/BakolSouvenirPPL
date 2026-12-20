@@ -1,289 +1,421 @@
-# Bakul Souvenir
+<div align="center">
 
-Bakul Souvenir terdiri dari dua area yang dipisahkan berdasarkan hostname:
+<img src="./docs/assets/banner.svg" alt="Bakul Souvenir Ponorogo Banner" width="100%" />
 
-- **Katalog publik** untuk pengunjung di `bakulsouvenir.com`.
-- **Panel admin** untuk pengelola toko di `admin.bakulsouvenir.com`.
+<br />
+<br />
 
-Keduanya memakai satu aplikasi Next.js, satu database, dan satu deployment.
-Pemisahan host dilakukan oleh `src/proxy.ts`. Katalog publik menampilkan produk
-aktif, filter, pencarian, pagination, dan halaman detail; panel admin mengelola
-produk serta filter tersebut.
+<p>
+  <img src="https://img.shields.io/badge/Next.js-16.4.3-092328?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16.4.3" />
+  <img src="https://img.shields.io/badge/React-19.3-1A4241?style=flat-square&logo=react&logoColor=8BBB92" alt="React 19.3" />
+  <img src="https://img.shields.io/badge/TypeScript-5-12544F?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-1A4241?style=flat-square&logo=tailwindcss&logoColor=8BBB92" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/Prisma-7.10.1-092328?style=flat-square&logo=prisma&logoColor=white" alt="Prisma 7.10.1" />
+  <img src="https://img.shields.io/badge/MySQL-8-12544F?style=flat-square&logo=mysql&logoColor=white" alt="MySQL 8" />
+  <img src="https://img.shields.io/badge/Zod-4-1A4241?style=flat-square&logo=zod&logoColor=8BBB92" alt="Zod 4" />
+  <img src="https://img.shields.io/badge/Midtrans-Snap-2A835F?style=flat-square&logo=contactlesspayment&logoColor=white" alt="Midtrans Snap" />
+</p>
 
-## Fitur
+<p>
+  <strong>Platform katalog produk, transaksi pembayaran Midtrans, live chat pelanggan, dan panel admin dalam satu aplikasi Next.js terpadu berbasis pemisahan hostname.</strong>
+</p>
 
-- Landing page publik di domain utama.
-- Katalog publik di `/produk`: pencarian, filter, pengurutan, pagination, dan
-  halaman detail `/produk/[slug]`.
-- Pembayaran **Midtrans** (Snap) lewat **popup custom** ("Pesan & bayar produk")
-  di **card katalog** dan halaman detail: jumlah, detail custom, data pembeli,
-  estimasi harga setelah diskon kuantitas, lalu `snap.pay`. Diskon kuantitas
-  ditegakkan **server-side**; total dihitung ulang dari harga di database.
-- Order + riwayat notifikasi Midtrans (`Order`, `PaymentEvent`); status lunas
-  hanya dari **webhook terverifikasi** `POST /api/midtrans/notification`.
-- Halaman konfirmasi `/pesanan/[orderId]` dan admin `/admin/pesanan`.
-- Kontak WhatsApp tetap ada untuk "hubungi kami", tetapi bukan jalur pembelian.
-- Cache katalog publik dengan tag `catalog:products` dan `catalog:filters`;
-  perubahan dari admin langsung memperbarui cache lewat `updateTag()`.
-- Panel admin terpisah di subdomain `admin`.
-- Redirect `www` ke domain utama.
-- Login admin dengan session yang disimpan di database.
-- CRUD produk: nama, slug, deskripsi, harga Rupiah, status, dan filter.
-- CRUD group filter dan opsi filter tanpa mengubah kode.
-- Pencarian, filter tag/status, pengurutan, dan pagination produk admin.
-- Proteksi seluruh halaman admin dan Server Action lewat `requireAdmin()`.
-- Seed data contoh: 1 admin, 3 group filter, dan 20 produk.
+<p>
+  <a href="#ringkasan">Ringkasan</a> ·
+  <a href="#identitas-visual--logo">Logo</a> ·
+  <a href="#fitur-utama">Fitur</a> ·
+  <a href="#arsitektur">Arsitektur</a> ·
+  <a href="#stack-teknologi">Stack</a> ·
+  <a href="#memulai">Memulai</a> ·
+  <a href="#peta-rute">Rute</a> ·
+  <a href="#skema-database">Database</a> ·
+  <a href="#deployment">Deployment</a> ·
+  <a href="#panduan-kontribusi">Kontribusi</a>
+</p>
 
-## Stack
+</div>
 
-- [Next.js 16.4.3](https://nextjs.org) App Router dengan Cache Components
-- React 19 + TypeScript
-- MySQL 8 + Prisma 7.10.1 (`@prisma/adapter-mariadb`, driver `mariadb`)
-- Auth database-session (`bcryptjs`, tabel `Session`)
-- Zod 4 + Server Actions + `useActionState`
-- shadcn/ui base Radix (preset `nova`), Tailwind CSS 4, Lucide, Geist + Playfair Display
-- **Midtrans** payment gateway (`midtrans-client` + Snap `snap.js`)
+---
 
-## Prasyarat
+<h2 id="ringkasan"><img src="./docs/assets/icons/overview.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Ringkasan</h2>
 
-- Node.js 20.9+ (disarankan versi yang dipakai proyek: Node.js 24)
-- MySQL 8 yang berjalan dan bisa diakses
-- npm
+**Bakul Souvenir** adalah aplikasi web *full-stack* untuk bisnis souvenir custom di Ponorogo yang menggabungkan pengalaman belanja pelanggan dan sistem manajemen toko dalam satu deployment, satu basis kode, dan satu database MySQL.
 
-## Setup
+Dua area utama dipisahkan secara otomatis pada tingkat hostname melalui `src/proxy.ts`:
 
-1. Install dependency.
+| Area | Host Production | Host Lokal | Tanggung Jawab |
+| :--- | :--- | :--- | :--- |
+| **Katalog Publik** | `bakulsouvenir.com` | `http://localhost:3000` | Landing page, katalog produk, detail, keranjang, checkout Midtrans, riwayat pesanan, dan live chat pelanggan. |
+| **Panel Admin** | `admin.bakulsouvenir.com` | `http://admin.localhost:3000/admin` | CRUD produk & gambar, group/opsi filter dinamis, manajemen pesanan, CMS beranda, dan inbox live chat admin. |
 
-   ```bash
-   npm install
-   ```
+Domain `www.bakulsouvenir.com` selalu dialihkan secara permanen (`308`) ke domain utama melalui internal rewrite ke `/api/internal/redirect`.
 
-2. Buat file environment.
+---
 
-   **PowerShell**
+<h2 id="identitas-visual--logo"><img src="./docs/assets/icons/palette.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Identitas Visual & Logo</h2>
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+Aset logo resmi tersimpan pada direktori `public/` dan dapat digunakan ulang untuk metadata, header, invoice, maupun materi dokumentasi:
 
-   **bash**
+<div align="center">
 
-   ```bash
-   cp .env.example .env
-   ```
+| Crest Emblem | Wordmark Utama | Monogram Kompak |
+| :---: | :---: | :---: |
+| <img src="./public/bakul-souvenir-crest.png" alt="Bakul Souvenir Crest" width="140" /> | <img src="./public/bakul-souvenir-logo.png" alt="Bakul Souvenir Logo" width="140" /> | <img src="./public/bakul-souvenir-bs-logo.png" alt="Bakul Souvenir BS Monogram" width="128" /> |
+| `public/bakul-souvenir-crest.png` | `public/bakul-souvenir-logo.png` | `public/bakul-souvenir-bs-logo.png` |
+| `1024 x 1035` · Lambang perisai & identitas resmi | `1080 x 1080` · Logo tipografi & tagline | `298 x 315` · Ikon kompak BS |
 
-3. Isi `.env`:
+</div>
 
-   ```dotenv
-   DATABASE_URL="mysql://user:password@127.0.0.1:3306/bakul_souvenir_ppl"
-   SEED_ADMIN_EMAIL="admin@bakulsouvenir.local"
-   SEED_ADMIN_PASSWORD="ganti-sebelum-seed"
-   SEED_ADMIN_NAME="Administrator"
+**Palet Warna Merek** *(selaras dengan `DESIGN.md`)*:
 
-   ADMIN_HOST="admin.localhost"
-   PUBLIC_HOST="localhost"
-   ADMIN_URL="http://admin.localhost:3000"
-   SITE_URL="http://localhost:3000"
+<p>
+  <img src="https://img.shields.io/badge/Dark_Navy_Teal-%23092328-092328?style=flat-square" alt="#092328" />
+  <img src="https://img.shields.io/badge/Header_Teal-%231A4241-1A4241?style=flat-square" alt="#1A4241" />
+  <img src="https://img.shields.io/badge/Deep_Teal-%2312544F-12544F?style=flat-square" alt="#12544F" />
+  <img src="https://img.shields.io/badge/Emerald-%232A835F-2A835F?style=flat-square" alt="#2A835F" />
+  <img src="https://img.shields.io/badge/Soft_Sage-%238BBB92-8BBB92?style=flat-square&logoColor=092328" alt="#8BBB92" />
+  <img src="https://img.shields.io/badge/Warm_Beige-%23D8D2C6-D8D2C6?style=flat-square" alt="#D8D2C6" />
+  <img src="https://img.shields.io/badge/Off_White-%23ECE5DD-ECE5DD?style=flat-square" alt="#ECE5DD" />
+</p>
 
-   # Midtrans payment gateway (Sandbox untuk development; production pakai kunci production)
-   MIDTRANS_SERVER_KEY=""
-   MIDTRANS_CLIENT_KEY=""
-   NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=""
-   MIDTRANS_IS_PRODUCTION="false"
-   NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION="false"
-   ```
+---
 
-   `ADMIN_HOST` dan `PUBLIC_HOST` diisi hostname saja, tanpa protokol dan tanpa
-   port. `ADMIN_URL` dan `SITE_URL` diisi URL lengkap. Password seed harus 8-72
-   karakter. Jangan commit `.env`.
+<h2 id="fitur-utama"><img src="./docs/assets/icons/features.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Fitur Utama</h2>
 
-4. Buat database MySQL (sekali saja).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/store.svg" width="18" height="18" align="absmiddle" alt="" /> &nbsp;Katalog & Beranda Publik</h4>
+      <ul>
+        <li>Landing page dinamis yang dikelola dari panel admin (tentang kami, produk unggulan, dokumentasi, kontak, dan lokasi peta).</li>
+        <li>Daftar produk <code>/produk</code> dengan pencarian, filter multi-select &amp; single-select, pengurutan, dan pagination.</li>
+        <li>Halaman detail <code>/produk/[slug]</code> dengan dukungan HTTP <code>404</code> nyata untuk produk <code>DRAFT</code>, <code>ARCHIVED</code>, atau slug tidak tersedia.</li>
+        <li>Caching katalog dengan Next.js <code>use cache</code> + tag <code>catalog:products</code> dan <code>catalog:filters</code> yang diperbarui seketika via <code>updateTag()</code>.</li>
+        <li>SEO canonical URL dan structured data JSON-LD berbasis <code>SITE_URL</code>.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/cart.svg" width="18" height="18" align="absmiddle" alt="" /> &nbsp;Akun Pelanggan, Keranjang & Checkout</h4>
+      <ul>
+        <li>Registrasi dan login khusus pelanggan (<code>CUSTOMER</code>) di <code>/register</code> dan <code>/login</code>, terpisah dari login admin.</li>
+        <li>Keranjang belanja persisten berbasis database (<code>CartItem</code>) dengan dukungan kuantitas dan catatan custom per produk.</li>
+        <li>Halaman <code>/checkout</code> multi-item lengkap dengan data pembeli dan alamat pengiriman.</li>
+        <li>Halaman riwayat pesanan pelanggan di <code>/pesanan</code> serta konfirmasi pesanan publik bertoken aman di <code>/pesanan/[orderId]?token=...</code> (<code>noindex</code>).</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/payment.svg" width="18" height="18" align="absmiddle" alt="" /> &nbsp;Pembayaran Midtrans & Webhook</h4>
+      <ul>
+        <li>Integrasi <strong>Midtrans Snap</strong> (<code>midtrans-client</code> + <code>snap.js</code>) dengan fallback <code>redirect_url</code>.</li>
+        <li>Total tagihan, subtotal, dan diskon kuantitas dihitung ulang secara <strong>server-side</strong> dari harga integer Rupiah di database.</li>
+        <li>Status <code>PAID</code> hanya ditetapkan melalui webhook terverifikasi <code>POST /api/midtrans/notification</code> dengan validasi <code>signature_key</code> SHA-512.</li>
+        <li>Audit dan idempotensi penuh melalui model <code>PaymentEvent</code> (<code>eventKey</code> unik) serta proteksi anti-downgrade status lunas.</li>
+        <li>Kontak WhatsApp tetap tersedia untuk konsultasi cepat, bukan sebagai jalur pembayaran.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/admin.svg" width="18" height="18" align="absmiddle" alt="" /> &nbsp;Panel Admin & Live Chat</h4>
+      <ul>
+        <li>Autentikasi database-session khusus <code>ADMIN</code> dengan proteksi <code>requireAdmin()</code> di layout dan setiap Server Action.</li>
+        <li>CRUD produk lengkap: nama, slug, deskripsi, harga Rupiah, stok, status, multi-gambar upload, dan relasi filter.</li>
+        <li>CRUD group filter dan opsi filter secara dinamis (group sistem <code>tag</code> terkunci <code>MULTI_SELECT</code> dan tidak dapat dihapus).</li>
+        <li>CMS beranda di <code>/admin/beranda</code> untuk pengaturan situs, produk unggulan, dan dokumentasi portofolio.</li>
+        <li>Live chat dua arah (<code>/chat</code> &harr; <code>/admin/chat</code>) dengan konteks produk terkait dan endpoint pesan <code>GET /api/chat/messages</code>.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-   ```sql
-   CREATE DATABASE bakul_souvenir_ppl
-     CHARACTER SET utf8mb4
-     COLLATE utf8mb4_unicode_ci;
-   ```
+### Skema Diskon Kuantitas *(Server-Authoritative)*
 
-5. Jalankan migrasi, generate Prisma Client, lalu seed.
+Didefinisikan terpusat pada `src/features/payment/pricing.ts` sehingga pratinjau UI dan kalkulasi tagihan Midtrans selalu identik:
 
-   ```bash
-   npm run db:deploy
-   npm run db:seed
-   ```
+| Minimum Kuantitas | Diskon | Label UI |
+| ---: | ---: | :--- |
+| `50 pcs` | `5%` | Hemat 5% |
+| `100 pcs` | `10%` | Hemat 10% |
+| `500+ pcs` | `15%` | Hemat 15% |
 
-6. Jalankan development server.
+---
 
-   ```bash
-   npm run dev
-   ```
+<h2 id="arsitektur"><img src="./docs/assets/icons/architecture.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Arsitektur Multi-Host</h2>
 
-7. Buka area sesuai hostname:
+Pemisahan trafik berdasarkan `Host` / `x-forwarded-host` dijalankan di `src/proxy.ts`. Autentikasi session tetap dilakukan di DAL (`requireAdmin()` / `getCurrentUser()`) dan masing-masing Server Action, bukan di proxy.
 
-   | Area | URL lokal |
-   | --- | --- |
-   | Katalog publik | [http://localhost:3000](http://localhost:3000) |
-   | Panel admin | [http://admin.localhost:3000/admin/login](http://admin.localhost:3000/admin/login) |
+```mermaid
+flowchart LR
+    U[Pengunjung / Pelanggan] -->|bakulsouvenir.com| P["src/proxy.ts"]
+    W[Trafik www] -->|www.bakulsouvenir.com| P
+    A[Administrator] -->|admin.bakulsouvenir.com| P
 
-   Browser modern biasanya sudah mengarahkan `*.localhost` ke loopback. Jika
-   `admin.localhost` tidak bisa dibuka, gunakan host lokal lain seperti
-   `admin.lvh.me:3000`, lalu sesuaikan `ADMIN_HOST`, `ADMIN_URL`, dan
-   `allowedDevOrigins` di `next.config.ts`.
+    P -->|"rewrite internal -> 308"| R["/api/internal/redirect"]
+    P -->|Host publik| PUB["(public) App Router<br/>/, /produk, /keranjang, /checkout,<br/>/pesanan, /chat, /login, /register"]
+    P -->|Host admin| ADM["(admin) & (auth)<br/>/admin/login, /admin/produk, /admin/filter,<br/>/admin/pesanan, /admin/beranda, /admin/chat"]
 
-Login memakai `SEED_ADMIN_EMAIL` dan `SEED_ADMIN_PASSWORD` dari `.env` saat seed
-pertama. Seed bersifat idempotent, tetapi **tidak menimpa password admin yang
-sudah ada**. Jika password perlu diubah, update lewat database atau hapus user
-lalu seed ulang.
+    PUB --> SA[Server Actions & DAL]
+    ADM --> SA
+    MID[Midtrans Gateway] -->|"POST webhook (SHA-512)"| WH["/api/midtrans/notification"]
 
-## Scripts
+    SA --> DB[("MySQL 8<br/>via Prisma 7 + MariaDB Adapter")]
+    WH --> DB
+    SA --> MID
+```
 
-| Script | Fungsi |
-| --- | --- |
-| `npm run dev` | Development server |
-| `npm run build` | `prisma generate` lalu build production |
-| `npm run start` | Menjalankan hasil build |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | Pemeriksaan TypeScript |
-| `npm run db:generate` | Generate Prisma Client ke `src/generated/prisma` |
-| `npm run db:migrate` | `prisma migrate dev` + generate (pengembangan) |
-| `npm run db:deploy` | Terapkan migrasi yang sudah ada + generate |
-| `npm run db:seed` | Jalankan `prisma/seed.ts` |
-| `npm run db:studio` | Buka Prisma Studio |
-| `npm run db:reset` | Reset database, migrasi ulang, dan seed (destruktif) |
+---
 
-Prisma Client hasil generate tidak di-commit. Jalankan `npm run db:generate`
-setelah clone, install, atau perubahan schema.
+<h2 id="stack-teknologi"><img src="./docs/assets/icons/stack.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Stack Teknologi</h2>
 
-Untuk membuat migrasi baru saat mengubah schema:
+| Lapisan | Teknologi | Peran |
+| :--- | :--- | :--- |
+| **Framework** | ![Next.js](https://img.shields.io/badge/Next.js-16.4.3-092328?style=flat-square&logo=nextdotjs&logoColor=white) | App Router, Cache Components, Partial Prefetching, React Compiler, Turbopack |
+| **UI & Styling** | ![React](https://img.shields.io/badge/React-19.3-1A4241?style=flat-square&logo=react&logoColor=8BBB92) ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-4-12544F?style=flat-square&logo=tailwindcss&logoColor=white) | Komponen antarmuka modern, CSS utility-first v4 |
+| **Design System** | ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Radix-092328?style=flat-square&logo=shadcnui&logoColor=white) ![Radix](https://img.shields.io/badge/Radix_UI-Primitives-1A4241?style=flat-square&logo=radixui&logoColor=white) ![Lucide](https://img.shields.io/badge/Lucide-Icons-12544F?style=flat-square&logo=lucide&logoColor=white) | Preset `nova`, aksesibilitas ARIA, ikon vektor konsisten, font Geist & DM Serif Display |
+| **Bahasa** | ![TypeScript](https://img.shields.io/badge/TypeScript-5-1A4241?style=flat-square&logo=typescript&logoColor=white) | Mode *strict*, type-safety menyeluruh dari database ke UI |
+| **Validasi & Form** | ![Zod](https://img.shields.io/badge/Zod-4-12544F?style=flat-square&logo=zod&logoColor=white) | Validasi schema di server bersama Server Actions + `useActionState` |
+| **Database & ORM** | ![MySQL](https://img.shields.io/badge/MySQL-8-092328?style=flat-square&logo=mysql&logoColor=white) ![Prisma](https://img.shields.io/badge/Prisma-7.10.1-1A4241?style=flat-square&logo=prisma&logoColor=white) ![MariaDB](https://img.shields.io/badge/mariadb_driver-3.5-12544F?style=flat-square&logo=mariadb&logoColor=white) | Skema relasional, migrasi terkelola, `@prisma/adapter-mariadb` |
+| **Autentikasi** | ![bcryptjs](https://img.shields.io/badge/bcryptjs-cost_12-092328?style=flat-square) | Database-session dengan token SHA-256 & cookie `HttpOnly` host-only |
+| **Pembayaran** | ![Midtrans](https://img.shields.io/badge/Midtrans-Snap_API-2A835F?style=flat-square&logo=contactlesspayment&logoColor=white) | `midtrans-client`, `snap.js`, verifikasi webhook SHA-512 |
+| **Kualitas Kode** | ![ESLint](https://img.shields.io/badge/ESLint-9-1A4241?style=flat-square&logo=eslint&logoColor=white) | `eslint-config-next`, `tsc --noEmit`, `tsx` |
+
+---
+
+<h2 id="memulai"><img src="./docs/assets/icons/terminal.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Memulai (Pengembangan Lokal)</h2>
+
+### Prasyarat
+
+- ![Node.js](https://img.shields.io/badge/Node.js-20.9%2B_(disarankan_24)-1A4241?style=flat-square&logo=nodedotjs&logoColor=white)
+- ![MySQL](https://img.shields.io/badge/MySQL-8.x-12544F?style=flat-square&logo=mysql&logoColor=white) aktif dan dapat diakses
+- ![npm](https://img.shields.io/badge/npm-Terpasang-092328?style=flat-square&logo=npm&logoColor=white)
+
+### 1. Instalasi Dependency
 
 ```bash
-npx prisma migrate dev --name nama_perubahan
-npm run db:generate
+npm install
 ```
 
-## Struktur
+### 2. Konfigurasi Environment
+
+Salin template `.env.example` menjadi `.env`:
+
+```powershell
+# PowerShell (Windows)
+Copy-Item .env.example .env
+```
+
+```bash
+# Bash (Linux / macOS / Git Bash)
+cp .env.example .env
+```
+
+Sesuaikan nilai di `.env` (jangan pernah commit `.env`):
+
+| Variabel | Contoh Nilai Lokal | Keterangan |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | `mysql://user:pass@127.0.0.1:3306/bakul_souvenir_ppl` | Connection string MySQL 8 |
+| `SEED_ADMIN_EMAIL` | `admin@bakulsouvenir.local` | Email akun admin awal |
+| `SEED_ADMIN_PASSWORD` | *(8-72 karakter)* | Password admin awal (digunakan saat seed pertama) |
+| `SEED_ADMIN_NAME` | `Administrator` | Nama tampilan admin awal |
+| `ADMIN_HOST` | `admin.localhost` | Hostname panel admin *(tanpa protokol & port)* |
+| `PUBLIC_HOST` | `localhost` | Hostname katalog publik *(tanpa protokol & port)* |
+| `ADMIN_URL` | `http://admin.localhost:3000` | Origin lengkap panel admin |
+| `SITE_URL` | `http://localhost:3000` | Origin lengkap katalog publik |
+| `MIDTRANS_SERVER_KEY` | `""` | Server key Midtrans *(server-only)* |
+| `MIDTRANS_CLIENT_KEY` | `""` | Client key Midtrans *(server)* |
+| `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` | `""` | Client key Midtrans untuk `snap.js` |
+| `MIDTRANS_IS_PRODUCTION` | `"false"` | `"true"` hanya pada production |
+| `NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION` | `"false"` | Harus selaras dengan `MIDTRANS_IS_PRODUCTION` |
+
+### 3. Persiapan Database & Seed
+
+Buat database MySQL (sekali saja):
+
+```sql
+CREATE DATABASE bakul_souvenir_ppl
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
+
+Terapkan migrasi, generate Prisma Client, lalu jalankan seed:
+
+```bash
+npm run db:deploy
+npm run db:seed
+```
+
+Seed bersifat *idempotent* dan membuat: **1 akun admin**, **1 group filter sistem (`tag` dengan 5 opsi)**, **5 produk contoh aktif**, **pengaturan situs default**, **dokumentasi beranda default**, serta **4 produk unggulan**. Seed tidak menimpa password admin yang sudah ada.
+
+### 4. Jalankan Server Development
+
+```bash
+npm run dev
+```
+
+| Area | URL Lokal |
+| :--- | :--- |
+| Katalog Publik | [http://localhost:3000](http://localhost:3000) |
+| Login Pelanggan | [http://localhost:3000/login](http://localhost:3000/login) |
+| Panel Admin | [http://admin.localhost:3000/admin/login](http://admin.localhost:3000/admin/login) |
+
+> **Catatan Host Lokal:** Browser modern umumnya meresolusi `*.localhost` ke `127.0.0.1`. Jika tidak didukung pada sistem tertentu, gunakan `admin.lvh.me:3000` dan sesuaikan `ADMIN_HOST` serta `ADMIN_URL`.
+
+### Daftar Script npm
+
+| Script | Fungsi |
+| :--- | :--- |
+| `npm run dev` | Menjalankan development server Next.js |
+| `npm run build` | Menjalankan `prisma generate` (`prebuild`) lalu build production |
+| `npm run start` | Menjalankan server hasil build production |
+| `npm run lint` | Pemeriksaan ESLint |
+| `npm run typecheck` | Pemeriksaan tipe TypeScript (`tsc --noEmit`) |
+| `npm run db:generate` | Generate Prisma Client ke `src/generated/prisma` |
+| `npm run db:migrate` | `prisma migrate dev` + generate *(pengembangan)* |
+| `npm run db:deploy` | Menerapkan migrasi existing + generate |
+| `npm run db:seed` | Menjalankan `prisma/seed.ts` |
+| `npm run db:studio` | Membuka Prisma Studio |
+| `npm run db:reset` | Reset database, migrasi ulang, dan seed *(destruktif)* |
+
+> Prisma Client hasil generate berada di `src/generated/prisma` (tidak di-commit). Jalankan `npm run db:generate` setelah clone, install, atau mengubah `prisma/schema.prisma`.
+
+---
+
+<h2 id="struktur-direktori"><img src="./docs/assets/icons/folder.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Struktur Direktori</h2>
 
 ```text
-prisma/
-  schema.prisma          Schema database
-  seed.ts                Admin, filter, dan produk contoh
-  migrations/            Riwayat migrasi
-src/
-  proxy.ts               Routing berdasarkan host dan redirect www/admin
-  app/
-    (public)/            Landing, daftar produk, dan detail katalog publik
-    (admin)/admin/       Halaman dan layout admin
-    (auth)/admin/login/  Halaman login
-    api/internal/        Route internal redirect www
-    layout.tsx           Root layout dan metadata umum
-  components/
-    admin/               Shell, tabel, form, dialog, pagination
-    auth/                Form login
-    catalog/             Filter, kartu produk, pagination, skeleton publik
-    ui/                  Komponen shadcn/ui
-  features/
-    auth/                Password, session, DAL, rate limit, actions
-    catalog/             Tipe, query publik/admin, cache tag, validasi, actions
-  lib/
-    prisma.ts            Singleton Prisma + adapter MariaDB
-    site.ts              Helper URL publik untuk canonical dan JSON-LD
+bakul-souvenir-png-ppl/
+├── docs/assets/                  Aset banner, footer, dan ikon SVG dokumentasi
+├── prisma/
+│   ├── schema.prisma             Skema database MySQL (16 model, 6 enum)
+│   ├── seed.ts                   Seed admin, filter sistem, produk, dan beranda
+│   └── migrations/               Riwayat migrasi database
+├── public/                       Logo resmi (crest, wordmark, monogram) & aset statis
+└── src/
+    ├── proxy.ts                  Host-based routing, redirect www/admin, cek 404 produk
+    ├── app/
+    │   ├── (public)/             Beranda, /produk, /keranjang, /checkout, /pesanan, /chat, /login, /register
+    │   ├── (admin)/admin/        Shell & halaman admin (produk, filter, pesanan, beranda, chat)
+    │   ├── (auth)/admin/login/   Login admin terpisah dari layout terproteksi
+    │   ├── api/
+    │   │   ├── chat/messages/    GET daftar pesan percakapan terautentikasi
+    │   │   ├── internal/redirect/ Redirect permanen 308 untuk domain www
+    │   │   └── midtrans/notification/ Webhook HTTP Midtrans (verifikasi SHA-512)
+    │   └── uploads/[...path]/    Penyajian file gambar yang diunggah
+    ├── components/
+    │   ├── admin/                Shell, tabel, form, dialog, pagination admin
+    │   ├── auth/                 Form login & register
+    │   ├── catalog/              Filter, kartu produk, keranjang, checkout, skeleton
+    │   ├── chat/                 Antarmuka chat pelanggan & balasan admin
+    │   ├── public/               Header, footer, kontak/lokasi, menu akun publik
+    │   └── ui/                   Komponen shadcn/ui berbasis Radix
+    ├── features/
+    │   ├── auth/                 Password bcrypt, session DB, DAL, rate limit, actions
+    │   ├── cart/                 Server Actions keranjang pelanggan
+    │   ├── catalog/              Tipe, repository publik/admin, cache tag, validasi, actions
+    │   ├── chat/                 Server Actions percakapan & pesan
+    │   ├── payment/              Midtrans client, pricing, order, webhook, validasi
+    │   └── site/                 Pengaturan situs, produk unggulan, dokumentasi beranda
+    ├── lib/                      Singleton Prisma, helper URL, format Rupiah, Snap, upload
+    └── types/                    Deklarasi tipe untuk Midtrans client & Snap
 ```
 
-## Rute
+---
 
-| Host | Rute | Akses | Keterangan |
-| --- | --- | --- | --- |
-| Publik | `/` | Publik | Landing page katalog |
-| Publik | `/produk` | Publik | Daftar produk aktif dengan cari, filter, urutkan, pagination |
-| Publik | `/produk/[slug]` | Publik | Detail produk aktif; status lain menghasilkan 404 |
-| Publik | `/admin/*` | - | Redirect ke host admin |
-| Admin | `/` | - | Redirect ke `/admin` |
-| Admin | `/admin` | Admin | Redirect ke `/admin/produk` |
-| Admin | `/admin/login` | Publik | Login admin |
-| Admin | `/admin/produk` | Admin | Daftar, cari, filter, urutkan produk |
-| Admin | `/admin/produk/new` | Admin | Tambah produk |
-| Admin | `/admin/produk/[id]/edit` | Admin | Edit dan hapus produk |
+<h2 id="peta-rute"><img src="./docs/assets/icons/routes.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Peta Rute</h2>
+
+| Host | Rute | Akses | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| Publik | `/` | Publik | Landing page katalog dan portofolio |
+| Publik | `/produk` | Publik | Daftar produk `ACTIVE` dengan cari, filter, urutkan, pagination |
+| Publik | `/produk/[slug]` | Publik | Detail produk aktif; selain `ACTIVE` mengembalikan HTTP `404` |
+| Publik | `/login` · `/register` | Publik | Masuk dan daftar akun pelanggan (`CUSTOMER`) |
+| Publik | `/keranjang` | Pelanggan | Kelola item keranjang & catatan custom |
+| Publik | `/checkout` | Pelanggan | Form pengiriman & pembuatan transaksi Midtrans Snap |
+| Publik | `/pesanan` | Pelanggan | Riwayat pesanan milik pelanggan |
+| Publik | `/pesanan/[orderId]` | Token | Konfirmasi & status pesanan via `?token=...` (`noindex`) |
+| Publik | `/chat` | Pelanggan | Live chat konsultasi produk dengan admin |
+| Publik | `/admin/*` | Redirect | Dialihkan permanen ke host admin |
+| Admin | `/` | Redirect | Dialihkan ke `/admin` |
+| Admin | `/admin` | Admin | Dialihkan ke `/admin/produk` |
+| Admin | `/admin/login` | Publik | Halaman login khusus pengelola toko |
+| Admin | `/admin/produk` | Admin | Daftar, cari, filter, urutkan, pagination produk |
+| Admin | `/admin/produk/new` | Admin | Tambah produk baru |
+| Admin | `/admin/produk/[id]/edit` | Admin | Edit produk, kelola gambar, dan hapus |
 | Admin | `/admin/filter` | Admin | CRUD group filter |
-| Admin | `/admin/filter/[groupId]` | Admin | CRUD opsi filter |
-| Publik | `/pesanan/[orderId]` | Publik | Konfirmasi pesanan + status pembayaran Midtrans |
-| Admin | `/admin/pesanan` | Admin | Daftar pesanan Midtrans |
-| Admin | `/admin/pesanan/[id]` | Admin | Detail pesanan |
-| Publik | `/api/midtrans/notification` | Midtrans | Webhook HTTP notification (signature diverifikasi); bukan di-cache |
-| `www` | `/*` | - | Redirect permanen ke domain utama |
-| Internal | `/api/internal/redirect` | Internal | Route redirect `www`; target dibatasi origin `SITE_URL` |
+| Admin | `/admin/filter/[groupId]` | Admin | CRUD opsi dalam group filter |
+| Admin | `/admin/pesanan` | Admin | Daftar seluruh pesanan Midtrans |
+| Admin | `/admin/pesanan/[id]` | Admin | Detail pesanan & riwayat notifikasi pembayaran |
+| Admin | `/admin/beranda` | Admin | Pengaturan situs, kontak, lokasi, dan Tentang Kami |
+| Admin | `/admin/beranda/produk-unggulan` | Admin | Kurasi produk unggulan beranda |
+| Admin | `/admin/beranda/dokumentasi` | Admin | Kurasi dokumentasi & portofolio beranda |
+| Admin | `/admin/chat` · `/admin/chat/[id]` | Admin | Inbox dan ruang balas live chat pelanggan |
+| API | `POST /api/midtrans/notification` | Midtrans | Webhook pembayaran terverifikasi SHA-512 *(tanpa cache)* |
+| API | `GET /api/chat/messages` | Auth | Mengambil daftar pesan percakapan |
+| API | `GET /uploads/[...path]` | Publik | Menyajikan file unggahan gambar |
+| Internal | `/api/internal/redirect` | Internal | Route target redirect `www` (origin dibatasi `SITE_URL`) |
 
-Semua rute admin di host admin dilindungi oleh `requireAdmin()` di
-`src/app/(admin)/admin/layout.tsx`. Setiap Server Action juga memanggil
-`requireAdmin()` sendiri; jangan hanya mengandalkan layout atau proxy.
+---
 
-`src/proxy.ts` hanya menangani routing host, redirect `www`, dan pemisahan
-`/admin/*`. Redirect `www` memakai rewrite internal ke
-`/api/internal/redirect` agar redirect same-origin tidak dinormalisasi menjadi
-path relatif oleh Next dev. Proxy bukan pengganti autentikasi.
+<h2 id="skema-database"><img src="./docs/assets/icons/database.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Skema Database</h2>
 
-## Model data
+Seluruh harga dan nominal disimpan sebagai bilangan bulat (`Int`) Rupiah tanpa desimal.
 
-- **Product** - `name`, `slug` unik, `description`, `price` (`Int`, Rupiah tanpa
-  desimal), `status` (`DRAFT` / `ACTIVE` / `ARCHIVED`), timestamps.
-- **FilterGroup** - `key` unik, `label`, `type`
-  (`MULTI_SELECT` / `SINGLE_SELECT`), `isSystem`, `isActive`, `sortOrder`.
-- **FilterOption** - milik satu group, unik per `[groupId, slug]`, punya
-  `isActive` dan `sortOrder`.
-- **ProductFilterValue** - join table produk dan opsi filter.
-- **User** - akun admin, password bcrypt, status aktif.
-- **Session** - hash token, expiry, IP, user agent, relasi ke user.
-- **Order** - pesanan Midtrans; `orderNumber` unik (order_id Midtrans), snapshot
-  produk, harga satuan/jumlah/subtotal/diskon/`grossAmount` (Int Rupiah),
-  `status`, data pembeli, `snapToken`, id/status Midtrans, `paidAt`.
-- **PaymentEvent** - audit + idempotensi notifikasi Midtrans; `eventKey` unik;
-  `signatureVerified`; payload mentah.
+| Domain | Model | Deskripsi Singkat |
+| :--- | :--- | :--- |
+| **Katalog** | `Product` | Data utama produk (`slug` unik, `price`, `stock`, `status`: `DRAFT` / `ACTIVE` / `ARCHIVED`). |
+| | `ProductImage` | Galeri gambar produk dengan penanda `isPrimary` dan urutan `sortOrder`. |
+| | `FilterGroup` | Grup filter dinamis (`key` unik, `type`: `MULTI_SELECT` / `SINGLE_SELECT`, `isSystem`). |
+| | `FilterOption` | Opsi per grup (unik `[groupId, slug]`, `isActive`, `sortOrder`). |
+| | `ProductFilterValue` | Relasi *many-to-many* produk ke opsi filter (`onDelete: Cascade`). |
+| **Akun & Keranjang** | `User` | Akun dengan `role` (`CUSTOMER` / `ADMIN`), `passwordHash` bcrypt, status aktif. |
+| | `Session` | Token hash SHA-256 (`tokenHash` unik), masa aktif, IP, dan user agent. |
+| | `CartItem` | Item keranjang unik per `[userId, productId]` beserta kuantitas & catatan custom. |
+| **Pembayaran** | `Order` | Pesanan Midtrans (`orderNumber` unik, `accessToken` unik, snapshot produk, `grossAmount`, `snapToken`, alamat). |
+| | `OrderItem` | Baris item per pesanan untuk mendukung checkout multi-produk. |
+| | `PaymentEvent` | Log audit & idempotensi webhook (`eventKey` unik SHA-256, `signatureVerified`, `rawPayload`). |
+| **CMS Beranda** | `SiteSetting` | Kontak WhatsApp, Instagram, email, alamat, jam buka, koordinat peta, dan Tentang Kami. |
+| | `HomepageFeaturedProduct` | Daftar produk unggulan beranda beserta urutan tampil. |
+| | `HomepageDocument` | Kartu dokumentasi / portofolio proyek di beranda. |
+| **Live Chat** | `ChatConversation` | Percakapan pelanggan–admin (`OPEN` / `CLOSED`) dengan referensi opsional ke `Product`. |
+| | `ChatMessage` | Pesan chat (`CUSTOMER` / `ADMIN`), lampiran opsional, dan penanda `readAt`. |
 
-Status `Order`: `PENDING`, `PAID`, `CHALLENGE`, `CANCELLED`, `EXPIRED`,
-`FAILED`, `REFUNDED`, `PARTIALLY_REFUNDED`, `CHARGEBACK`.
+> **Status `Order`:** `PENDING` · `PAID` · `CHALLENGE` · `CANCELLED` · `EXPIRED` · `FAILED` · `REFUNDED` · `PARTIALLY_REFUNDED` · `CHARGEBACK`.
 
-Group dengan key `tag` adalah filter sistem untuk tag produk. Group ini tidak
-bisa dihapus dan tipenya dikunci sebagai banyak pilihan. Menghapus product,
-group, atau opsi akan meng-cascade nilai filter yang terkait; dialog hapus di UI
-menjelaskan dampaknya.
+Group filter dengan `key = "tag"` merupakan filter sistem: tidak boleh dihapus dan tipenya dikunci ke `MULTI_SELECT`. Menghapus produk, grup, atau opsi filter akan menghapus relasi `ProductFilterValue` secara *cascade*.
 
-## Auth dan keamanan
+---
 
-- Password di-hash dengan bcrypt cost 12.
-- Login membuat token acak 32 byte. Cookie `bakul_session` bersifat HttpOnly,
-  SameSite Lax, Secure di production, dan berlaku 7 hari.
-- Cookie session bersifat **host-only** untuk host admin. Cookie tidak dikirim
-  ke domain katalog publik dan tidak memakai `domain=.bakulsouvenir.com`.
-- Database hanya menyimpan SHA-256 hash token.
-- Semua halaman admin dilindungi di layout, dan setiap Server Action memanggil
-  `requireAdmin()` sendiri.
-- Login dibatasi 5 percobaan per 15 menit per kombinasi email + IP.
-- Tidak ada registrasi publik. Admin dibuat lewat seed atau operasi database.
-- Rate limiter masih in-memory: hilang saat restart dan tidak cocok untuk
-  deployment multi-instance. Ganti ke Redis atau database bila diperlukan.
-- Cookie Secure membutuhkan HTTPS di production.
+<h2 id="keamanan-cache"><img src="./docs/assets/icons/shield.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Keamanan & Arsitektur Cache</h2>
 
-## Catatan pengembangan
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/shield.svg" width="16" height="16" align="absmiddle" alt="" /> &nbsp;Autentikasi & Proteksi</h4>
+      <ul>
+        <li>Password di-hash menggunakan <strong>bcryptjs (cost 12)</strong>.</li>
+        <li>Session memakai token acak 32 byte; cookie <code>bakul_session</code> bersifat <code>HttpOnly</code>, <code>SameSite=Lax</code>, <code>Secure</code> di production, berlaku 7 hari, dan <strong>host-only</strong> (tanpa atribut <code>domain=.bakulsouvenir.com</code>).</li>
+        <li>Database hanya menyimpan hash <strong>SHA-256</strong> dari token mentah.</li>
+        <li>Semua halaman admin dan Server Action wajib memanggil <code>requireAdmin()</code>.</li>
+        <li>Rate limit login: 5 percobaan per 15 menit per kombinasi email + IP (<em>in-memory</em>; disarankan pindah ke Redis/DB untuk deployment multi-instance).</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4><img src="./docs/assets/icons/cache.svg" width="16" height="16" align="absmiddle" alt="" /> &nbsp;Cache Components</h4>
+      <ul>
+        <li>Layout dan halaman data admin serta pesanan menggunakan <code>export const instant = false</code> dan memanggil <code>await connection()</code> sebelum query database.</li>
+        <li>Query katalog publik memakai <code>use cache</code> + <code>cacheLife("hours")</code> + <code>cacheTag()</code> (<code>catalog:products</code> &amp; <code>catalog:filters</code>).</li>
+        <li>Setiap mutasi produk/filter dari admin memanggil <code>updateTag()</code> sehingga katalog publik ikut terbarui tanpa menunggu TTL.</li>
+        <li>Webhook pembayaran dan halaman pesanan tidak pernah di-cache.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-- Cache Components aktif. Layout dan halaman data admin memakai
-  `instant = false`, dan halaman yang membaca database memanggil
-  `await connection()` sebelum query. Jangan menghapus keduanya tanpa menguji
-  `npm run build` dan `next dev`.
-- Semua mutasi admin memakai Server Action + Zod. Setelah mutasi, halaman admin
-  terkait di-revalidate dengan `revalidatePath()`.
-- Query katalog publik memakai `use cache` + `cacheLife("hours")` + `cacheTag()`
-  dengan tag `catalog:products` dan `catalog:filters`. Semua mutasi produk/filter
-  memanggil `updateTag()` untuk kedua tag lewat helper yang sudah ada, sehingga
-  daftar dan detail publik ikut berubah tanpa menunggu TTL.
-- Halaman detail `/produk/[slug]` memakai `instant = false` agar DRAFT,
-  ARCHIVED, atau slug yang tidak ada mengembalikan HTTP 404 nyata. Daftar
-  `/produk` tetap static shell dan konten katalog di-stream di dalam
-  `<Suspense>`.
-- Harga selalu bilangan bulat Rupiah dan diformat di UI dengan locale `id-ID`.
-- Opsi filter yang nonaktif tidak bisa dipilih baru, tetapi tetap dipertahankan
-  jika sudah terpasang pada produk agar data lama tidak hilang.
-- Petunjuk kontribusi dan konvensi lengkap ada di `AGENTS.md`.
+---
 
-## Verifikasi
+<h2 id="verifikasi"><img src="./docs/assets/icons/check.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Verifikasi Kualitas</h2>
+
+Jalankan pemeriksaan wajib sebelum membuat Pull Request:
 
 ```bash
 npm run typecheck
@@ -291,208 +423,108 @@ npm run lint
 npm run build
 ```
 
-Untuk perubahan auth atau CRUD, uji juga alur nyata: redirect saat belum login,
-login berhasil, tambah/edit/hapus produk, serta CRUD group dan opsi filter.
+<details>
+<summary><strong>Checklist Uji Fungsional (Katalog, Admin, Host Routing &amp; Pembayaran)</strong></summary>
 
-Untuk perubahan katalog publik, uji:
+<br />
 
-- `/produk` hanya menampilkan produk `ACTIVE` dan filter/opsi aktif.
-- Pencarian, filter multi-select, pengurutan, dan pagination mempertahankan
-  query yang aktif.
-- Detail produk aktif mengembalikan `200`; DRAFT/ARCHIVED/tidak ada `404`.
-- Canonical dan JSON-LD memakai `SITE_URL`.
-- Setelah edit produk dari admin, daftar dan detail publik langsung berubah
-  tanpa menunggu TTL (bukti `updateTag()`), lalu data uji dikembalikan.
+- **Katalog Publik**
+  - `/produk` hanya menampilkan produk `ACTIVE` dan filter/opsi aktif.
+  - Pencarian, filter multi-select, pengurutan, dan pagination mempertahankan parameter query aktif.
+  - Detail produk aktif mengembalikan `200`; `DRAFT`, `ARCHIVED`, atau tidak ditemukan mengembalikan `404`.
+  - Canonical dan JSON-LD memakai origin `SITE_URL`.
+  - Edit produk dari admin langsung mengubah daftar &amp; detail publik tanpa menunggu TTL (`updateTag()`).
+- **Auth &amp; Admin**
+  - Akses rute admin tanpa login diarahkan ke `/admin/login`.
+  - Login admin, CRUD produk, upload gambar, CRUD group/opsi filter, dan pengelolaan pesanan berjalan lancar.
+  - Cookie session admin tetap *host-only* dan tidak terkirim ke host publik.
+- **Host Routing**
+  - `http://localhost:3000/admin` redirect ke host admin.
+  - `http://admin.localhost:3000/` dan path non-admin redirect ke `/admin`.
+  - `http://www.localhost:3000/produk?q=tote` mengembalikan `308` ke `http://localhost:3000/produk?q=tote` tanpa loop.
+- **Midtrans**
+  - Total tagihan dan diskon kuantitas sesuai kalkulasi server-side.
+  - Notifikasi dengan signature tidak valid ditolak dan webhook berulang bersifat idempoten.
 
-Untuk perubahan host routing, uji:
+</details>
 
-- `http://localhost:3000/` menampilkan katalog publik.
-- `http://localhost:3000/admin` redirect ke host admin.
-- `http://admin.localhost:3000/` redirect ke `/admin`.
-- `http://admin.localhost:3000/produk` tidak membuka halaman publik.
-- Login admin berhasil dan cookie hanya berlaku di host admin.
-- `http://www.localhost:3000/produk?q=tote` mengembalikan `308` ke
-  `http://localhost:3000/produk?q=tote` tanpa loop.
+---
 
-## Deployment
+<h2 id="deployment"><img src="./docs/assets/icons/deploy.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Panduan Deployment</h2>
 
-1. Set environment production:
+1. Atur environment production (termasuk kunci Midtrans production):
 
    ```dotenv
    ADMIN_HOST="admin.bakulsouvenir.com"
    PUBLIC_HOST="bakulsouvenir.com"
    ADMIN_URL="https://admin.bakulsouvenir.com"
    SITE_URL="https://bakulsouvenir.com"
+   MIDTRANS_IS_PRODUCTION="true"
+   NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION="true"
    ```
 
-2. Arahkan DNS `admin` dan `www` ke deployment yang sama.
+2. Arahkan DNS `bakulsouvenir.com`, `www`, dan `admin` ke deployment yang sama.
 3. Pastikan reverse proxy meneruskan header `Host` atau `x-forwarded-host`.
-4. Gunakan HTTPS dengan wildcard certificate atau certificate terpisah untuk
-   domain utama dan subdomain admin.
-5. Jalankan `npm run db:deploy`, lalu `npm run build`.
-6. Jalankan dengan `npm run start` di balik HTTPS.
+4. Aktifkan HTTPS dengan sertifikat SSL wildcard atau terpisah untuk domain utama dan subdomain admin (dibutuhkan oleh cookie `Secure`).
+5. Jalankan migrasi dan build:
 
-Pastikan database MySQL bisa diakses dari environment deploy dan `.env` tidak
-ikut masuk repository. Jangan set cookie session dengan domain induk; biarkan
-cookie tetap host-only untuk subdomain admin.
+   ```bash
+   npm run db:deploy
+   npm run build
+   npm run start
+   ```
 
-# Panduan Kontribusi (Git Workflow)
-
-Setiap pengembangan fitur baru atau perbaikan *bug* **wajib** dilakukan pada *branch* terpisah dan tidak langsung di-*push* ke `main`.
-
-## 1. Periksa Kondisi Repository Lokal
-
-Sebelum melakukan sinkronisasi dengan GitHub, periksa kondisi repository:
-
-```bash
-git status
-git branch
-```
-
-Pastikan perubahan lokal dan posisi branch sudah diketahui.
-
-## 2. Amankan Perubahan Lokal
-
-Jika terdapat perubahan lokal yang belum di-*commit*, simpan terlebih dahulu agar tidak hilang saat proses sinkronisasi.
-
-### A. Jika Ada Perubahan Lokal yang Belum Di-Commit
-
-Jika pekerjaan sudah selesai atau siap disimpan:
-
-```bash
-git add .
-git commit -m "feat: deskripsi perubahan"
-```
-
-Jika pekerjaan belum siap di-*commit*, gunakan *stash*:
-
-```bash
-git stash push -u -m "backup perubahan lokal"
-```
-
-### B. Jika Perubahan Sudah Di-Commit di `main` Lokal
-
-Jika terdapat commit pekerjaan di `main` yang belum di-*push*, buat branch fitur dari posisi commit tersebut:
-
-```bash
-git switch -c feature/nama-fitur
-git push -u origin feature/nama-fitur
-```
-
-Dengan demikian, commit pekerjaan sudah diamankan pada branch fitur.
-
-### C. Jika Repository Merupakan Hasil Clone Versi Lama
-
-Jika repository lokal berasal dari hasil `git clone` sebelum adanya pembaruan terbaru pada `main`, jangan langsung melakukan `pull` sebelum memastikan seluruh perubahan lokal sudah diamankan.
-
-Setelah perubahan lokal berhasil disimpan atau diamankan, lanjutkan ke proses sinkronisasi.
-
-## 3. Sinkronisasi dengan `main` Terbaru
-
-Setelah pekerjaan lokal diamankan, kembali ke branch `main`:
-
-```bash
-git checkout main
-git fetch origin
-git pull --ff-only origin main
-```
-
-Perintah tersebut memperbarui branch `main` lokal menggunakan versi terbaru dari GitHub tanpa membuat merge commit tambahan.
-
-Jika terdapat commit lokal yang belum diamankan atau branch mengalami kondisi yang tidak dapat di-*fast-forward*, hentikan proses dan periksa riwayat commit terlebih dahulu.
-
-## 4. Buat Branch Baru
-
-Setelah `main` berhasil diperbarui, buat branch khusus untuk fitur atau perbaikan yang akan dikerjakan.
-
-Gunakan penamaan branch yang deskriptif:
-
-- `feature/...` untuk fitur baru.
-- `fix/...` untuk perbaikan bug.
-- `refactor/...` untuk perubahan struktur kode.
-- `docs/...` untuk dokumentasi.
-
-Contoh:
-
-```bash
-git checkout -b feature/nama-fitur
-```
-
-Jika menggunakan `git stash` pada langkah sebelumnya, pulihkan perubahan setelah branch baru dibuat:
-
-```bash
-git stash apply
-```
-
-Periksa kembali perubahan dan selesaikan konflik jika ada.
-
-## 5. Verifikasi Sebelum Commit
-
-Pastikan tidak ada error tipe data, *linting*, maupun *build* sebelum menyimpan perubahan:
-
-```bash
-npm run typecheck
-npm run lint
-npm run build
-```
-
-Jika salah satu perintah gagal, perbaiki terlebih dahulu sebelum membuat Pull Request.
-
-## 6. Commit & Push ke GitHub
-
-Periksa kembali file yang diubah dan pastikan file sensitif seperti `.env` tidak ikut terbawa.
-
-```bash
-git status
-git add .
-git commit -m "feat: deskripsi perubahan"
-git push -u origin feature/nama-fitur
-```
-
-Contoh pesan commit:
-
-- `feat: add product management`
-- `fix: resolve checkout validation`
-- `refactor: improve payment service`
-- `docs: update database schema`
-
-## 7. Buat Pull Request (PR)
-
-1. Buka repository di GitHub dan klik **Compare & pull request**.
-2. Pastikan target penggabungan adalah **`base: main` ← `compare: feature/nama-fitur`**.
-3. Jelaskan ringkasan perubahan yang dibuat, termasuk fitur baru, perbaikan, atau perubahan struktur kode.
-4. Periksa tab **Files changed** untuk memastikan tidak ada perubahan yang tidak disengaja.
-5. Klik **Create pull request** untuk meminta review.
-6. Setelah perubahan disetujui dan tidak terdapat konflik, Pull Request dapat di-*merge* ke `main`.
-
-## 8. Sinkronisasi Setelah Pull Request Di-Merge
-
-Setelah Pull Request berhasil di-*merge*, seluruh anggota tim wajib memperbarui repository lokal:
-
-```bash
-git checkout main
-git pull origin main
-```
-
-Jika masih melanjutkan pekerjaan pada branch fitur yang sebelumnya digunakan:
-
-```bash
-git checkout feature/nama-fitur
-git merge main
-git push origin feature/nama-fitur
-```
-
-Dengan demikian, setiap anggota tim menggunakan basis kode terbaru dan mengurangi risiko konflik saat integrasi berikutnya.
+6. Daftarkan endpoint webhook Midtrans: `https://bakulsouvenir.com/api/midtrans/notification`.
 
 ---
 
-## Aturan Utama
+<h2 id="panduan-kontribusi"><img src="./docs/assets/icons/git.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Panduan Kontribusi (Git Workflow)</h2>
 
+Setiap pengembangan fitur atau perbaikan bug **wajib** dilakukan pada branch terpisah dan digabungkan melalui Pull Request ke `main`.
+
+```mermaid
+gitGraph
+    commit id: "main"
+    branch feature/nama-fitur
+    checkout feature/nama-fitur
+    commit id: "feat: implementasi"
+    commit id: "test: verifikasi build"
+    checkout main
+    merge feature/nama-fitur id: "PR merge"
+```
+
+| Tahap | Perintah | Keterangan |
+| :--- | :--- | :--- |
+| **1. Cek status** | `git status` · `git branch` | Pastikan posisi branch dan perubahan lokal diketahui. |
+| **2. Sinkronisasi** | `git checkout main && git pull --ff-only origin main` | Ambil kode terbaru tanpa merge commit tambahan. *(Gunakan `;` pada PowerShell 5.1.)* |
+| **3. Branch baru** | `git checkout -b feature/nama-fitur` | Prefix standar: `feature/`, `fix/`, `refactor/`, `docs/`. |
+| **4. Verifikasi** | `npm run typecheck`, `npm run lint`, `npm run build` | Pastikan tidak ada galat tipe, lint, maupun build. |
+| **5. Commit & Push** | `git add .` · `git commit -m "feat: ..."` · `git push -u origin feature/nama-fitur` | Pastikan `.env` tidak ikut ter-stage. |
+| **6. Pull Request** | GitHub: `base: main` &larr; `compare: feature/nama-fitur` | Jelaskan ringkasan perubahan, periksa *Files changed*, minta review. |
+
+<details>
+<summary><strong>Aturan Utama &amp; Penanganan Perubahan Lokal Sebelum Pull</strong></summary>
+
+<br />
+
+- Jika perubahan lokal belum siap di-commit, amankan terlebih dahulu dengan `git stash push -u -m "backup perubahan lokal"`.
+- Jika perubahan terlanjur di-commit di `main` lokal, pindahkan ke branch baru dengan `git switch -c feature/nama-fitur`.
 - Jangan mengembangkan fitur langsung di `main`.
-- Selalu periksa `git status` sebelum melakukan sinkronisasi.
-- Amankan perubahan lokal sebelum melakukan `pull`.
-- Jangan melakukan `git push --force` ke `main`.
-- Jangan melakukan `git reset --hard` tanpa memastikan pekerjaan sudah diamankan.
-- Setiap fitur wajib memiliki branch masing-masing.
-- Seluruh perubahan harus melalui Pull Request sebelum masuk ke `main`.
-- Selalu gunakan kode terbaru dari `main` sebelum memulai pekerjaan baru.
+- Jangan menjalankan `git push --force` ke `main`.
+- Jangan menjalankan `git reset --hard` sebelum perubahan diamankan.
+- Setelah PR di-merge, setiap anggota wajib memperbarui lokal dengan `git checkout main` lalu `git pull origin main`.
+
+</details>
+
+---
+
+<h2 id="referensi"><img src="./docs/assets/icons/book.svg" width="22" height="22" align="absmiddle" alt="" /> &nbsp;Referensi Proyek</h2>
+
+- [`AGENTS.md`](./AGENTS.md) — Konvensi arsitektur, aturan katalog, auth, pembayaran, dan panduan verifikasi.
+- [`DESIGN.md`](./DESIGN.md) — Arah visual, tipografi, palet warna, dan spesifikasi tata letak editorial.
+- [`prisma/schema.prisma`](./prisma/schema.prisma) — Definisi lengkap model data dan relasi MySQL.
+- [`.env.example`](./.env.example) — Template variabel environment.
+
+<br />
+
+<img src="./docs/assets/footer.svg" alt="Bakul Souvenir Ponorogo Footer" width="100%" />

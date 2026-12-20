@@ -1,0 +1,16 @@
+<svg width="1200" height="86" viewBox="0 0 1200 86" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bakul Souvenir Footer">
+  <defs>
+    <linearGradient id="fbg" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#092328"/>
+      <stop offset="50%" stop-color="#1A4241"/>
+      <stop offset="100%" stop-color="#092328"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="86" fill="url(#fbg)"/>
+  <line x1="0" y1="0.5" x2="1200" y2="0.5" stroke="#8BBB92" stroke-opacity="0.4"/>
+  <rect x="40" y="29" width="28" height="28" fill="none" stroke="#8BBB92" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="54" y="48" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-weight="700" fill="#ECE5DD">BS</text>
+  <text x="82" y="40" font-family="Georgia, 'Times New Roman', serif" font-size="16" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">BAKUL SOUVENIR</text>
+  <text x="82" y="57" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="10.5" letter-spacing="2.4" fill="#8BBB92">PONOROGO  ·  DOKUMENTASI PROYEK</text>
+  <text x="1160" y="48" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#D8D2C6" fill-opacity="0.85">Next.js 16  ·  Prisma 7  ·  MySQL 8  ·  Midtrans Snap</text>
+</svg>
